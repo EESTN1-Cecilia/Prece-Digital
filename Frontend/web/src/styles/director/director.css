@@ -6824,3 +6824,91 @@
     font-size: 9px;
   }
 }
+
+/* Reasignar docente: agregar curso, materia o grupo de taller nuevo */
+.asignaciones-agregar-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  width: 100%;
+  justify-content: center;
+  border: 1px dashed #93c5fd;
+  border-radius: 10px;
+  background: #f8fbff;
+  color: #1d4ed8;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.asignaciones-agregar-toggle:hover { background: #eff6ff; }
+.asignaciones-agregar-toggle:focus-visible,
+.asignaciones-agregar__cerrar:focus-visible,
+.asignaciones-agregar__input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.asignaciones-agregar {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+.asignaciones-agregar__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: #0f172a;
+}
+.asignaciones-agregar__cerrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+.asignaciones-agregar__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.asignaciones-agregar__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+.asignaciones-agregar__campo--ancho { grid-column: 1 / -1; }
+.asignaciones-agregar__input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 400;
+  color: #0f172a;
+}
+.asignaciones-agregar__error { margin: 10px 0 0; font-size: 13px; color: #b91c1c; }
+.asignaciones-agregar__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.asignaciones-agregar__ayuda { font-size: 12px; color: #64748b; }
+@media (max-width: 640px) {
+  .asignaciones-agregar__campos { grid-template-columns: 1fr; }
+  .asignaciones-agregar__acciones .btn-director-primary { width: 100%; min-height: 44px; }
+}

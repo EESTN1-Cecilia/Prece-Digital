@@ -136,6 +136,7 @@ export function crearPersonalRelacional() {
       }
 
       const sinApellido = fila.apellido === "-";
+      liberarIdDePersonal(store, `usr_${fila.id}`);
       userRepository.create({
         id: `usr_${fila.id}`,
         email: fila.email,
@@ -192,6 +193,7 @@ export function crearPersonalRelacional() {
   function reasignarId(store, usuario, idNuevo) {
     const idViejo = usuario.id;
     if (idViejo === idNuevo) return usuario;
+    liberarIdDePersonal(store, idNuevo);
     if (store.users.has(idNuevo)) {
       throw new Error(`No se pudo renumerar ${idViejo}: ${idNuevo} ya existe en memoria.`);
     }
@@ -414,6 +416,40 @@ export function crearPersonalRelacional() {
 /* Instancia unica: null cuando el personal vive solo en memoria (DB_CLIENT distinto de sqlserver). */
 export const personalRelacional =
   appConfig.database.client === "sqlserver" && appConfig.database.personal === "sqlserver" ? crearPersonalRelacional() : null;
+
+/* Las cuentas de alumno viejas se numeraban usr_<n> en memoria y pueden ocupar el
+   usr_<id de la fila> que le corresponde a una cuenta del personal. Si pasa, la
+   cuenta del alumno se mueve a un id propio (cta_<n>) y se actualizan las
+   referencias (sesiones, notificaciones); nunca se pisa. Si el id lo ocupa otra
+   cuenta del personal no se toca y el llamador informa el error. */
+export function liberarIdDePersonal(store, id) {
+  const ocupante = store.users.get(id);
+  if (!ocupante || esPersonal(ocupante)) return null;
+  let numero = store.users.size + 1;
+  while (store.users.has(`cta_${numero}`)) numero += 1;
+  const idNuevo = `cta_${numero}`;
+  store.users.delete(id);
+  ocupante.id = idNuevo;
+  store.users.set(idNuevo, ocupante);
+  actualizarReferencias(store, id, idNuevo);
+  return idNuevo;
+}
+
+const CAMPOS_REFERENCIA = ["userId", "recipientId", "usuarioId"];
+
+/* Cambia el id de una cuenta en los registros que la nombran (sesiones,
+   notificaciones, dispositivos...). */
+export function actualizarReferencias(store, idViejo, idNuevo) {
+  for (const [nombre, coleccion] of Object.entries(store)) {
+    if (nombre === "users") continue;
+    const registros = coleccion instanceof Map ? coleccion.values() : Array.isArray(coleccion) ? coleccion : null;
+    if (!registros) continue;
+    for (const registro of registros) {
+      if (!registro || typeof registro !== "object") continue;
+      for (const campo of CAMPOS_REFERENCIA) if (registro[campo] === idViejo) registro[campo] = idNuevo;
+    }
+  }
+}
 
 /* Para la persistencia generica (ps_users): deja solo las cuentas que NO son del personal. */
 export function soloCuentasNoPersonal(usuarios) {

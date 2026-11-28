@@ -99,7 +99,7 @@ Total: 475 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo
 
 | Metodo | Ruta | Permiso |
 | --- | --- | --- |
-| GET | `/api/v1/docentes/catedras` | `users.read` |
+| GET | `/api/v1/docentes/catedras` | `teachers.read` |
 | PUT | `/api/v1/docentes/catedras` | `identity.manage` |
 | GET | `/api/v1/docentes/:docenteId/calificaciones` | `grades.read` |
 

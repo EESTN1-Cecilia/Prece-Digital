@@ -434,7 +434,10 @@ export const DirectorService = {
    * Guarda o reasigna un profesor a una materia/cátedra específica.
    */
   async guardarAsignacionProfesor(catedraId, profesorData) {
-    const lista = await this.listarAsignacionesProfesores();
+    /* Cursos, materias o grupos agregados desde el modal de Reasignar: se suman a la
+       grilla y en el mismo guardado quedan asignados al docente. */
+    const nuevas = (profesorData?.nuevas ?? []).map(({ esNueva, ...catedra }) => catedra);
+    const lista = [...(await this.listarAsignacionesProfesores()), ...nuevas];
     const ids = Array.isArray(catedraId) ? catedraId : [catedraId];
     const actualizada = lista.map((item) => {
       if (ids.includes(item.id)) {

@@ -8,19 +8,22 @@ function cloneUser(user) {
 }
 
 export const userRepository = {
-  nextId() {
+  /* `usr_<n>` es del personal: con el personal en SQL Server su id en memoria es
+     usr_<id de la fila>. Las cuentas de alumno usan otro prefijo (`cta_`) para que
+     nunca ocupen el numero que despues le toca a una cuenta del personal. */
+  nextId(prefijo = "usr") {
     let numero = getStore().users.size + 1;
 
-    while (getStore().users.has(`usr_${numero}`)) {
+    while (getStore().users.has(`${prefijo}_${numero}`)) {
       numero += 1;
     }
 
-    return `usr_${numero}`;
+    return `${prefijo}_${numero}`;
   },
 
   create(user) {
     const record = {
-      id: user.id ?? this.nextId(),
+      id: user.id ?? this.nextId(user.studentId ? "cta" : "usr"),
       /* Las cuentas de alumno no tienen correo: se identifican por `username`. */
       email: user.email ? user.email.toLowerCase() : null,
       username: user.username ? user.username.toLowerCase() : null,

@@ -8,7 +8,7 @@ import { StudentsService } from "./students-service.js";
 import { BoletinOficialModal } from "./components/boletin-oficial-modal.js";
 import { imprimirBoletinesDeAlumnos, descargarBoletinesDeAlumnos } from "../boletin/boletin-oficial-pdf.js";
 import { PlanillaCalificacionesModal } from "../documents/planilla-calificaciones-modal.js";
-import { alumnoTieneNotas, useResumenCursos } from "../boletin/use-resumen-cursos.js";
+import { estadoBoletinAlumno, useResumenCursos, ESTADOS_CALIFICACION } from "../boletin/use-resumen-cursos.js";
 import { cursosAsignadosDelDocente } from "../../utils/asignaciones-docente.js";
 
 function normalizarAsignacion(asig) {
@@ -16,6 +16,15 @@ function normalizarAsignacion(asig) {
   const division = String(asig.division || "").trim();
   const cursoStr = `${anio}°`;
   return { anio, curso: cursoStr, division, materia: asig.materia || null };
+}
+
+
+/* Estado del boletin: asentado solo cuando esta completo; pendiente si tiene al menos
+   una calificacion; sin registro si no tiene ninguna. */
+function pillEstadoBoletin(estado) {
+  if (!estado) return h("span", { className: "boletin-status-pill boletin-status-pill--loading" }, "Consultando...");
+  const variante = estado === "asentadas" ? "ready" : estado === "pendiente" ? "pending" : "empty";
+  return h("span", { className: `boletin-status-pill boletin-status-pill--${variante}` }, ESTADOS_CALIFICACION[estado]);
 }
 
 export default function BoletinesListView() {
@@ -722,7 +731,7 @@ export default function BoletinesListView() {
             "div",
             { className: "boletines-cards-list", "aria-label": esDocente ? "Listado de alumnos para planilla" : "Listado de boletines de alumnos" },
             students.map((alumno) => {
-              const tieneCalificaciones = alumnoTieneNotas(resumenesCursos, alumno);
+              const estadoBoletin = estadoBoletinAlumno(resumenesCursos, alumno);
               const iniciales = `${alumno.apellido?.charAt(0) || ""}${alumno.nombre?.charAt(0) || ""}`;
 
               return h(
@@ -771,9 +780,7 @@ export default function BoletinesListView() {
                     "div",
                     { className: "boletin-mobile-card__meta-item boletin-mobile-card__meta-item--full" },
                     h("span", { className: "boletin-mobile-card__meta-label" }, "Estado"),
-                    tieneCalificaciones
-                      ? h("span", { className: "boletin-status-pill boletin-status-pill--ready" }, "Calificaciones asentadas")
-                      : h("span", { className: "boletin-status-pill boletin-status-pill--pending" }, "Pendiente de carga")
+                    pillEstadoBoletin(estadoBoletin)
                   )
                 ),
                 h(
@@ -848,7 +855,7 @@ export default function BoletinesListView() {
                 "tbody",
                 null,
                 students.map((alumno) => {
-                  const tieneCalificaciones = alumnoTieneNotas(resumenesCursos, alumno);
+                  const estadoBoletin = estadoBoletinAlumno(resumenesCursos, alumno);
 
                   return h(
                     "tr",
@@ -886,9 +893,7 @@ export default function BoletinesListView() {
                     h(
                       "td",
                       null,
-                      tieneCalificaciones
-                        ? h("span", { className: "boletin-status-pill boletin-status-pill--ready" }, "Calificaciones asentadas")
-                        : h("span", { className: "boletin-status-pill boletin-status-pill--pending" }, "Pendiente de carga")
+                      pillEstadoBoletin(estadoBoletin)
                     ),
                     h(
                       "td",

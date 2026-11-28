@@ -1710,3 +1710,34 @@
   padding-top: 4px;
   border-top: 1px dashed #e2e8f0;
 }
+
+.preceptoria-pill-calif--empty {
+  background: #f8fafc;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.preceptoria-pill-calif--loading {
+  background: #f8fafc;
+  color: #94a3b8;
+  border: 1px solid #f1f5f9;
+}
+
+/* Aula o taller de la catedra */
+.preceptoria-espacio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #334155;
+  background: #f1f5f9;
+}
+
+.preceptoria-espacio--taller {
+  color: #6d28d9;
+  background: #f5f3ff;
+}

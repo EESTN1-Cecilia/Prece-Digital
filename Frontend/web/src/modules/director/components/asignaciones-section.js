@@ -7,6 +7,7 @@ import { CustomDatePicker } from "../../../components/common/custom-datepicker.j
 import { Paginacion } from "../../../components/ui/index.js";
 import AsignacionesTalleres from "./asignaciones-talleres.js";
 import AsignacionesSuplencias from "./asignaciones-suplencias.js";
+import { PLANES_BOLETIN } from "../../students/components/planes-boletin.js";
 
 // Íconos auxiliares SVG
 function IconCheckShield({ className = "w-5 h-5", width = "20", height = "20" }) {
@@ -1075,6 +1076,16 @@ function ModalAsignarPreceptor({ abierto, division, personal, todasLasDivisiones
 /**
  * Modal para asignar o reasignar un Profesor a una o varias Cátedras/Cursos
  */
+const FORM_NUEVA_VACIO = { abierto: false, anio: "", division: "", materia: "", materiaOtra: "", grupo: "", turno: "Mañana" };
+
+/* Materias del plan de un año (todas las orientaciones), para elegir al agregar un curso. */
+function materiasDelAnio(anio) {
+  const plan = PLANES_BOLETIN[anio];
+  if (!plan) return [];
+  const listas = [plan.formacionGeneral, plan.tcoEspecifica, ...Object.values(plan.orientaciones || {})];
+  return [...new Set(listas.flat().filter((m) => typeof m === "string" && m.trim()).map((m) => m.trim()))];
+}
+
 function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar, todasLasCatedras = [], onMostrarToast }) {
   const [profesorSeleccionado, setProfesorSeleccionado] = useState("");
   const [nombrePersonalizado, setNombrePersonalizado] = useState("");
@@ -1088,6 +1099,12 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
   const [verMasModal, setVerMasModal] = useState(false);
   const [desplegadosMaterias, setDesplegadosMaterias] = useState({});
   const [errorValidacion, setErrorValidacion] = useState(null);
+  /* Cursos, materias o grupos de taller nuevos que se agregan desde este modal
+     (todavia no existen en la grilla): se crean al confirmar. */
+  const [catedrasNuevas, setCatedrasNuevas] = useState([]);
+  const [formNueva, setFormNueva] = useState(FORM_NUEVA_VACIO);
+  const [errorNueva, setErrorNueva] = useState("");
+  const listaCatedras = useMemo(() => [...(todasLasCatedras || []), ...catedrasNuevas], [todasLasCatedras, catedrasNuevas]);
 
   // Helper para obtener la configuración inicial de una cátedra
   const obtenerConfigInicialCatedra = (c, esAsignado = false) => {
@@ -1208,6 +1225,9 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
         setMostrarTodasLasMaterias(true);
       }
 
+      setCatedrasNuevas([]);
+      setFormNueva(FORM_NUEVA_VACIO);
+      setErrorNueva("");
       // Todos los cursos cerrados sin desplegar al entrar
       setDesplegadosMaterias({});
       setErrorValidacion(null);
@@ -1261,7 +1281,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
   // Opciones para el filtro de materia dentro del modal
   const opcionesMateriasModal = useMemo(() => {
     const set = new Set();
-    (todasLasCatedras || []).forEach((c) => {
+    (listaCatedras || []).forEach((c) => {
       if (c.materia) set.add(c.materia.trim());
     });
     if (catedra?.materia) set.add(catedra.materia.trim());
@@ -1270,7 +1290,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
       { value: "todas", label: "Todas las materias" },
       ...sorted.map((m) => ({ value: m, label: m }))
     ];
-  }, [todasLasCatedras, catedra]);
+  }, [listaCatedras, catedra]);
 
   // Opciones para el filtro de curso (1° a 7° Año)
   const opcionesCursosModal = [
@@ -1286,16 +1306,16 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
 
   // Lista de cursos disponibles para asignación múltiple (filtrada por materia y curso)
   const cursosDisponibles = useMemo(() => {
-    if (!todasLasCatedras || todasLasCatedras.length === 0) {
+    if (!listaCatedras || listaCatedras.length === 0) {
       return catedra ? [catedra] : [];
     }
     const hayFiltroActivo = filtroMateriaModal !== "todas" || filtroCursoModal !== "todos";
     let listaBase;
     if (mostrarTodasLasMaterias || hayFiltroActivo) {
-      listaBase = todasLasCatedras;
+      listaBase = listaCatedras;
     } else {
-      const marcados = todasLasCatedras.filter((c) => cursosSeleccionados.includes(c.id));
-      listaBase = marcados.length > 0 ? marcados : (catedra ? [catedra] : todasLasCatedras);
+      const marcados = listaCatedras.filter((c) => cursosSeleccionados.includes(c.id));
+      listaBase = marcados.length > 0 ? marcados : (catedra ? [catedra] : listaCatedras);
     }
 
     return listaBase.filter((c) => {
@@ -1312,7 +1332,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
       }
       return true;
     });
-  }, [todasLasCatedras, catedra, mostrarTodasLasMaterias, cursosSeleccionados, filtroMateriaModal, filtroCursoModal]);
+  }, [listaCatedras, catedra, mostrarTodasLasMaterias, cursosSeleccionados, filtroMateriaModal, filtroCursoModal]);
 
   // Funciones de gestión individual de cada materia
   const obtenerConfig = (cursoId) => {
@@ -1385,7 +1405,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
       const mod = parseInt(cfg.modulos, 10) || 0;
       return total + mod;
     }, 0);
-  }, [cursosSeleccionados, configMaterias, todasLasCatedras, catedra]);
+  }, [cursosSeleccionados, configMaterias, listaCatedras, catedra]);
 
   const aplicarSituacionATodas = (sit) => {
     setErrorValidacion(null);
@@ -1447,8 +1467,8 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
 
   const divisionesAsignadasActuales = useMemo(() => {
     if (!catedra?.profesor) return [];
-    return getCatedrasProfesor(catedra.profesor, todasLasCatedras);
-  }, [catedra, todasLasCatedras]);
+    return getCatedrasProfesor(catedra.profesor, listaCatedras);
+  }, [catedra, listaCatedras]);
 
   // Helper para enfocar y desplazar hacia el curso con error si estaba oculto por filtros o fuera de vista
   const enfocarCursoConError = (cursoId) => {
@@ -1515,6 +1535,180 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
     setTimeout(() => realizarScroll(0), 80);
   };
 
+  const materiasParaAgregar = useMemo(() => {
+    const anio = Number(formNueva.anio);
+    const set = new Set(materiasDelAnio(anio));
+    listaCatedras.forEach((c) => {
+      if (Number(c.anio) === anio && c.materia) set.add(c.materia.trim());
+    });
+    return [...set].sort((a, b) => a.localeCompare(b, "es"));
+  }, [formNueva.anio, listaCatedras]);
+
+  const agregarCatedraNueva = () => {
+    setErrorNueva("");
+    const anio = Number(formNueva.anio);
+    const division = String(formNueva.division || "").replace(/\D/g, "");
+    const materia = (formNueva.materia === "__otra" ? formNueva.materiaOtra : formNueva.materia).trim().replace(/\s+/g, " ");
+    const grupo = formNueva.grupo.trim().replace(/\s+/g, " ");
+    if (!anio || anio < 1 || anio > 7) return setErrorNueva("Elegí el año del curso.");
+    if (!division) return setErrorNueva("Elegí la división.");
+    if (!materia) return setErrorNueva("Elegí o escribí la materia.");
+    if (materia.length > 120 || grupo.length > 40) return setErrorNueva("La materia o el grupo son demasiado largos.");
+
+    const mismo = (c) =>
+      Number(c.anio) === anio &&
+      String(c.numDivision ?? c.division ?? "").replace(/\D/g, "") === division &&
+      String(c.materia || "").trim().toLowerCase() === materia.toLowerCase() &&
+      String(c.grupoTaller || "").trim().toLowerCase() === grupo.toLowerCase();
+    const existente = listaCatedras.find(mismo);
+    if (existente) {
+      /* Ya esta en la grilla: se marca esa en vez de duplicarla. */
+      setCursosSeleccionados((prev) => (prev.includes(existente.id) ? prev : [...prev, existente.id]));
+      setDesplegadosMaterias((prev) => ({ ...prev, [existente.id]: true }));
+      setFormNueva((prev) => ({ ...FORM_NUEVA_VACIO, abierto: true, anio: prev.anio, turno: prev.turno }));
+      if (onMostrarToast) onMostrarToast(`${anio}°${division} · ${materia} ya estaba en la grilla: quedó marcada para este docente.`);
+      return undefined;
+    }
+
+    const nueva = {
+      id: `cat-n-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      anio,
+      curso: `${anio}°`,
+      division: `División ${division}`,
+      numDivision: division,
+      materia,
+      turno: formNueva.turno || "Mañana",
+      ...(grupo ? { grupoTaller: grupo } : {}),
+      estado: "sin_asignar",
+      profesor: null,
+      esNueva: true
+    };
+    setCatedrasNuevas((prev) => [...prev, nueva]);
+    setCursosSeleccionados((prev) => [...prev, nueva.id]);
+    setConfigMaterias((prev) => ({ ...prev, [nueva.id]: { situacion: "", modulos: 0, docenteSuplido: "", fechaDesde: "", fechaHasta: "" } }));
+    setDesplegadosMaterias((prev) => ({ ...prev, [nueva.id]: true }));
+    setFormNueva((prev) => ({ ...FORM_NUEVA_VACIO, abierto: true, anio: prev.anio, turno: prev.turno }));
+    return undefined;
+  };
+
+  const panelAgregarCatedra = () =>
+    !formNueva.abierto
+      ? h(
+          "button",
+          {
+            type: "button",
+            className: "asignaciones-agregar-toggle",
+            onClick: () => setFormNueva((prev) => ({ ...prev, abierto: true }))
+          },
+          h(IconPlus, { width: "14", height: "14" }),
+          "Agregar otro curso, materia o grupo de taller"
+        )
+      : h(
+          "div",
+          { className: "asignaciones-agregar", role: "group", "aria-label": "Agregar curso, materia o grupo de taller" },
+          h(
+            "div",
+            { className: "asignaciones-agregar__cabecera" },
+            h("strong", null, "Agregar curso, materia o grupo de taller"),
+            h(
+              "button",
+              { type: "button", className: "asignaciones-agregar__cerrar", onClick: () => { setFormNueva(FORM_NUEVA_VACIO); setErrorNueva(""); }, "aria-label": "Cerrar el formulario para agregar" },
+              h(IconClose, { width: "14", height: "14" })
+            )
+          ),
+          h(
+            "div",
+            { className: "asignaciones-agregar__campos" },
+            h(
+              "label",
+              { className: "asignaciones-agregar__campo" },
+              h("span", null, "Año"),
+              h(CustomSelect, {
+                value: formNueva.anio,
+                onChange: (val) => setFormNueva((prev) => ({ ...prev, anio: val, materia: "" })),
+                ariaLabel: "Año del curso",
+                options: [{ value: "", label: "Elegir..." }, ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: `${n}° Año` }))]
+              })
+            ),
+            h(
+              "label",
+              { className: "asignaciones-agregar__campo" },
+              h("span", null, "División"),
+              h(CustomSelect, {
+                value: formNueva.division,
+                onChange: (val) => setFormNueva((prev) => ({ ...prev, division: val })),
+                ariaLabel: "División",
+                options: [{ value: "", label: "Elegir..." }, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `${n}°` }))]
+              })
+            ),
+            h(
+              "label",
+              { className: "asignaciones-agregar__campo asignaciones-agregar__campo--ancho" },
+              h("span", null, "Materia"),
+              h(CustomSelect, {
+                value: formNueva.materia,
+                onChange: (val) => setFormNueva((prev) => ({ ...prev, materia: val })),
+                ariaLabel: "Materia",
+                options: [
+                  { value: "", label: formNueva.anio ? "Elegir..." : "Primero elegí el año" },
+                  ...materiasParaAgregar.map((m) => ({ value: m, label: m })),
+                  { value: "__otra", label: "Otra (escribir el nombre)" }
+                ]
+              })
+            ),
+            formNueva.materia === "__otra"
+              ? h(
+                  "label",
+                  { className: "asignaciones-agregar__campo asignaciones-agregar__campo--ancho" },
+                  h("span", null, "Nombre de la materia"),
+                  h("input", {
+                    type: "text",
+                    className: "asignaciones-agregar__input",
+                    value: formNueva.materiaOtra,
+                    maxLength: 120,
+                    placeholder: "Ej.: Laboratorio de Programación",
+                    onChange: (e) => setFormNueva((prev) => ({ ...prev, materiaOtra: e.target.value }))
+                  })
+                )
+              : null,
+            h(
+              "label",
+              { className: "asignaciones-agregar__campo" },
+              h("span", null, "Grupo de taller (opcional)"),
+              h("input", {
+                type: "text",
+                className: "asignaciones-agregar__input",
+                value: formNueva.grupo,
+                maxLength: 40,
+                placeholder: "Ej.: 4.5",
+                onChange: (e) => setFormNueva((prev) => ({ ...prev, grupo: e.target.value }))
+              })
+            ),
+            h(
+              "label",
+              { className: "asignaciones-agregar__campo" },
+              h("span", null, "Turno"),
+              h(CustomSelect, {
+                value: formNueva.turno,
+                onChange: (val) => setFormNueva((prev) => ({ ...prev, turno: val })),
+                ariaLabel: "Turno",
+                options: ["Mañana", "Tarde", "Vespertino"].map((t) => ({ value: t, label: t }))
+              })
+            )
+          ),
+          errorNueva ? h("p", { className: "asignaciones-agregar__error", role: "alert" }, errorNueva) : null,
+          h(
+            "div",
+            { className: "asignaciones-agregar__acciones" },
+            h("span", { className: "asignaciones-agregar__ayuda" }, "Se agrega a la lista marcada; completá situación y módulos y tocá Confirmar."),
+            h(
+              "button",
+              { type: "button", className: "btn-director-primary", onClick: agregarCatedraNueva },
+              "Agregar a la lista"
+            )
+          )
+        );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorValidacion(null);
@@ -1524,7 +1718,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
 
     // Validar cada curso seleccionado: situación obligatoria y módulos > 0
     for (const id of idsSeleccionados) {
-      const cat = (todasLasCatedras || []).find((c) => c.id === id) || (catedra?.id === id ? catedra : null);
+      const cat = (listaCatedras || []).find((c) => c.id === id) || (catedra?.id === id ? catedra : null);
       const nombreMateria = cat?.materia ? `(${cat.materia})` : "";
       const nombreCurso = cat ? `${formatoCursoDivision(cat)} ${nombreMateria}`.trim() : `Curso ${id}`;
       const cfg = configMaterias[id] || obtenerConfig(id);
@@ -1617,6 +1811,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
         datosProfesor.horasSemanales = cfgPrincipal.modulos;
         datosProfesor.cargaHoraria = cfgPrincipal.cargaHoraria;
         datosProfesor.porCatedra = porCatedra;
+        datosProfesor.nuevas = catedrasNuevas.filter((c) => idsSeleccionados.includes(c.id));
 
         await alGuardar(idsSeleccionados, datosProfesor, idsAQuitar);
       } else {
@@ -2192,7 +2387,8 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
                         : null
                     );
                   })
-                )
+                ),
+                panelAgregarCatedra()
               )
             )
           ),
@@ -2217,7 +2413,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
               )
             ),
             // Toggle para ver solo cursos asignados o todos los cursos de la institución
-            todasLasCatedras.length > 0
+            listaCatedras.length > 0
               ? h(
                   "div",
                   { style: { marginLeft: "auto" } },
@@ -2234,7 +2430,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
                       null,
                       mostrarTodasLasMaterias
                         ? `Solo cursos asignados (${cursosSeleccionados.length})`
-                        : `Ver todos los cursos (${todasLasCatedras.length})`
+                        : `Ver todos los cursos (${listaCatedras.length})`
                     )
                   )
                 )

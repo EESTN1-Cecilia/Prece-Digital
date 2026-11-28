@@ -63,3 +63,29 @@ test("una catedra no le da alcance a quien no es docente", async () => {
   await pedir(director, "PUT", { catedras: [catedra(preceptor.id)] });
   assert.equal(userRepository.findById(preceptor.id).assignments.length, previas);
 });
+
+/* El tablero de preceptoria lista quien dicta cada materia en sus cursos: el preceptor
+   lee la grilla (antes daba 403 y la supervision quedaba en 0) recortada a su alcance. */
+test("el preceptor lee las catedras, solo de sus cursos", async () => {
+  const preceptor = userRepository.findByEmail("preceptor@prece.local");
+  const alcance = alcanceDe(preceptor);
+  const [propio] = [...alcance];
+  const [anioPropio, divisionPropia] = propio.split("-").map(Number);
+  const ajeno = [1, 2, 3, 4, 5, 6, 7].flatMap((a) => [1, 2, 3, 4, 5, 6].map((d) => `${a}-${d}`)).find((clave) => !alcance.has(clave));
+  const [anioAjeno, divisionAjena] = ajeno.split("-").map(Number);
+
+  await pedir(director, "PUT", {
+    catedras: [
+      { id: "cat-prop", anio: anioPropio, curso: `${anioPropio}°`, division: `División ${divisionPropia}`, numDivision: String(divisionPropia), materia: "Matemáticas", profesor: { id: docente.id, nombre: "Docente" } },
+      { id: "cat-ajena", anio: anioAjeno, curso: `${anioAjeno}°`, division: `División ${divisionAjena}`, numDivision: String(divisionAjena), materia: "Historia", profesor: { id: docente.id, nombre: "Docente" } }
+    ]
+  });
+
+  const respuesta = await pedir(preceptor, "GET");
+  assert.equal(respuesta.status, 200);
+  const ids = (await respuesta.json()).data.map((c) => c.id);
+  assert.ok(ids.includes("cat-prop"));
+  assert.ok(!ids.includes("cat-ajena"), "una catedra de otro curso no le llega");
+
+  assert.equal((await pedir(docente, "GET")).status, 403, "un docente no lee la grilla completa");
+});

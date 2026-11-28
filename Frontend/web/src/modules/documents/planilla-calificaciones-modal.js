@@ -12,6 +12,7 @@ import { BoletinOficialService } from "../boletin/boletin-oficial-service.js";
 import { buscarNota, recalcularNota } from "../boletin/boletin-oficial-datos.js";
 import { PeriodosCargaService, bloqueosDe, enumerar } from "../grades/periodos-carga.js";
 import { CustomSelect } from "../../components/common/custom-select.js";
+import { alumnosDelGrupo } from "../../utils/grupo-taller.js";
 
 // Cursos de referencia por defecto para docentes si no vienen en la sesión
 const ASIGNACIONES_DEFAULT = [
@@ -163,8 +164,10 @@ export function PlanillaCalificacionesModal({
     return listaFinal;
   }, [asignacionesDocente, user?.assignments, alumnoInicial, cursoInicial, divisionInicial, esDocente, modoSoloAlumno]);
 
+  /* El grupo de taller entra en la clave: un docente puede tener la misma materia
+     en dos grupos de la misma division. */
   const claveAsignacion = (a) =>
-    `${a.curso || `${a.anio || 1}°`}-${String(a.division || "1").replace(/\D/g, "") || "1"}-${a.materia || "Matemática"}`;
+    `${a.curso || `${a.anio || 1}°`}-${String(a.division || "1").replace(/\D/g, "") || "1"}-${a.materia || "Matemática"}${a.grupoTaller ? `-${a.grupoTaller}` : ""}`;
 
   // Determinar la asignación inicial
   const asignacionDefault = useMemo(() => {
@@ -216,8 +219,11 @@ export function PlanillaCalificacionesModal({
   const materiaStr = tituloMateria
     ? materiaInicial || asignacionActual.materia || "Matemática"
     : asignacionActual.materia || materiaInicial || "Matemática";
+  /* Catedra de taller: la planilla es solo del grupo asignado (el que la jefatura
+     cargo en el legajo de cada alumno). Con soloAlumnosIds ya viene la lista armada. */
+  const grupoTaller = !soloAlumnosIds && !modoSoloAlumno && asignacionActual.grupoTaller ? String(asignacionActual.grupoTaller).trim() : null;
   // Texto que se muestra y se exporta (p. ej. "Taller · Grupo 1.1"); las notas se guardan con materiaStr
-  const materiaMostrada = tituloMateria || materiaStr;
+  const materiaMostrada = tituloMateria || (grupoTaller ? `${materiaStr} · Grupo ${grupoTaller}` : materiaStr);
 
   // Estados de datos
   const [estudiantes, setEstudiantes] = useState([]);
@@ -360,9 +366,11 @@ export function PlanillaCalificacionesModal({
 
         // Planilla de un grupo de taller: solo los alumnos de ese grupo
         if (soloAlumnosIds) rawList = rawList.filter((alu) => soloAlumnosIds.includes(alu.id));
+        // Catedra de taller: solo los alumnos del grupo del docente
+        else if (grupoTaller) rawList = alumnosDelGrupo(rawList, grupoTaller);
 
         // Si alumnoInicial pertenece a este curso y división y no está en la lista, incluirlo
-        if (alumnoInicial) {
+        if (alumnoInicial && !soloAlumnosIds && !grupoTaller) {
           const cInit = Number(String(alumnoInicial.curso || "").replace(/\D/g, ""));
           const dInit = String(alumnoInicial.division || "").replace(/\D/g, "");
           if (cInit === anioNum && dInit === divisionStr) {
@@ -419,6 +427,7 @@ export function PlanillaCalificacionesModal({
     alumnoInicial,
     modoSoloAlumno,
     soloAlumnosIds,
+    grupoTaller,
     notasDeRegistro,
     cicloLectivo
   ]);
@@ -660,7 +669,7 @@ export function PlanillaCalificacionesModal({
                 ariaLabel: "Cambiar curso y materia asignada",
                 options: asignacionesDisponibles.map((asig) => ({
                   value: claveAsignacion(asig),
-                  label: `${asig.curso || `${asig.anio}°`} ${asig.division}° · ${asig.materia || "Materia"}`
+                  label: `${asig.curso || `${asig.anio}°`} ${asig.division}° · ${asig.materia || "Materia"}${asig.grupoTaller ? ` · Grupo ${asig.grupoTaller}` : ""}`
                 }))
               })
             : h("span", { className: "matriz-toolbar__badge" }, `Curso: ${cursoStr} ${divisionStr}° · ${materiaMostrada}`)
@@ -987,7 +996,9 @@ export function PlanillaCalificacionesModal({
                 ? h(
                     "tr",
                     null,
-                    h("td", { colSpan: 13, style: { textAlign: "center", padding: "26px", color: "#64748b", fontStyle: "italic" } }, "No se encontraron alumnos matriculados en esta división.")
+                    h("td", { colSpan: 13, style: { textAlign: "center", padding: "26px", color: "#64748b", fontStyle: "italic" } }, grupoTaller
+                      ? `Ningún alumno de ${cursoStr} ${divisionStr}° tiene asignado el grupo de taller ${grupoTaller}. La Jefatura de Área lo carga en Talleres.`
+                      : "No se encontraron alumnos matriculados en esta división.")
                   )
                 : estudiantesOrdenados.map((e) => {
                     const rowClass = e.isSelected ? "doc-planilla-row--selected" : e.bloqueado ? "doc-planilla-row--locked" : "";

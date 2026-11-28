@@ -66,3 +66,48 @@ export function materiaTieneNotas(resumenes, curso, division, clavesMateria) {
   const resumen = resumenes.get(claveCurso(curso, division));
   return Boolean(resumen && clavesMateria.some((clave) => buscarNota(resumen.materias, clave)));
 }
+
+/* Estado de calificaciones, con tres valores:
+     "asentadas"   -> completo (todas las materias del boletin, o todos los alumnos
+                      de la catedra, con los dos informes cuatrimestrales);
+     "pendiente"   -> hay al menos una calificacion cargada;
+     "sin_registro"-> no hay ninguna.
+   null: todavia no llego el resumen del curso. */
+export const ESTADOS_CALIFICACION = {
+  asentadas: "Calificaciones asentadas",
+  pendiente: "Pendiente de carga",
+  sin_registro: "Sin registro de calificación"
+};
+
+const DESDE_ALUMNO = { completo: "asentadas", parcial: "pendiente", sin_notas: "sin_registro" };
+
+export function estadoBoletinAlumno(resumenes, alumno) {
+  const resumen = resumenes.get(claveCurso(alumno?.curso, alumno?.division));
+  if (!resumen) return null;
+  const estado = resumen.estadoAlumnos?.[alumno?.id];
+  if (estado) return DESDE_ALUMNO[estado] ?? "pendiente";
+  return resumen.conNotas?.includes(alumno?.id) ? "pendiente" : "sin_registro";
+}
+
+/* `alumnoIds`: para un grupo de taller, solo sus alumnos (null = toda la division). */
+export function estadoCalificacionMateria(resumenes, curso, division, clavesMateria, alumnoIds = null) {
+  const resumen = resumenes.get(claveCurso(curso, division));
+  if (!resumen) return null;
+  let entrada = null;
+  for (const clave of clavesMateria) {
+    entrada = buscarNota(resumen.materiasAlumnos, clave);
+    if (entrada) break;
+  }
+  if (!entrada) {
+    /* Backend anterior sin materiasAlumnos: solo se sabe si hay alguna nota. */
+    const hay = clavesMateria.some((clave) => buscarNota(resumen.materias, clave));
+    return hay ? "pendiente" : "sin_registro";
+  }
+  const grupo = Array.isArray(alumnoIds) && alumnoIds.length > 0 ? new Set(alumnoIds) : null;
+  const dentro = (lista) => (grupo ? (lista ?? []).filter((id) => grupo.has(id)) : lista ?? []);
+  const total = grupo ? grupo.size : Number(resumen.alumnos) || 0;
+  const con = dentro(entrada.con).length;
+  const completas = dentro(entrada.completas).length;
+  if (total > 0 && completas >= total) return "asentadas";
+  return con > 0 ? "pendiente" : "sin_registro";
+}
