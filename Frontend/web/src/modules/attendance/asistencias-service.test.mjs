@@ -85,3 +85,37 @@ test("la combinación cruza por id aunque haya cambiado el orden de los alumnos"
   assert.equal(planilla.registros[3][6], "A", "Beto ahora es el orden 3");
   assert.equal(planilla.registros[2][6], "P", "Ana no recibe la marca");
 });
+
+/* El servidor responde { data: planilla } (o { data: null }). Antes la pantalla
+   buscaba `data` dos veces: la planilla guardada nunca se cargaba (todo en P) y
+   la version quedaba en 0, asi que cada guardado posterior daba 409. */
+async function conRespuesta(cuerpo, prueba) {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify(cuerpo), { status: 200, headers: { "content-type": "application/json" } });
+  try {
+    return await prueba();
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+test("la planilla guardada en el servidor se lee con su version y sus marcas", async () => {
+  const guardada = { registros: { a: { 2: "A" } }, version: 4, actualizadoPor: "Pablo Gareis" };
+  const leida = await conRespuesta({ data: guardada }, () => AsistenciasService._leerPlanillaServidor("4-3", 11, 2026, "Laboratorio"));
+  assert.equal(leida.version, 4);
+  assert.equal(leida.registros.a[2], "A");
+});
+
+test("si la planilla no existe en el servidor se lee null, no el cuerpo de la respuesta", async () => {
+  const leida = await conRespuesta({ data: null }, () => AsistenciasService._leerPlanillaServidor("4-3", 11, 2026, null));
+  assert.equal(leida, null);
+});
+
+test("al guardar se toma la version que devuelve el servidor", async () => {
+  const planilla = AsistenciasService._aPantalla({ registros: {}, version: 4 }, alumnos, { ...contexto, materia: "Laboratorio" });
+  const guardada = await conRespuesta({ data: { version: 5, actualizadoEn: "2026-11-28T19:00:00.000Z", actualizadoPor: "Pablo Gareis" } }, () =>
+    AsistenciasService.guardarPlanilla(planilla)
+  );
+  assert.equal(guardada.version, 5);
+  assert.equal(guardada.actualizadoPor, "Pablo Gareis");
+});
