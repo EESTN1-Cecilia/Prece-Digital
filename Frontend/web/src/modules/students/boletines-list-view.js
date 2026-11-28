@@ -476,7 +476,7 @@ export default function BoletinesListView() {
           h(
             "div",
             null,
-            h("strong", null, "Buscar y filtrar boletines"),
+            h("strong", null, esDocente ? "Buscar y filtrar estudiantes" : "Buscar y filtrar boletines"),
             h(
               "span",
               null,
@@ -505,7 +505,7 @@ export default function BoletinesListView() {
           placeholder: "Buscar alumno (apellido, nombre, DNI)...",
           value: studentSearch,
           onChange: (e) => setStudentSearch(e.target.value),
-          "aria-label": "Buscar alumno para boletín"
+          "aria-label": esDocente ? "Buscar alumno para planilla" : "Buscar alumno para boletín"
         }),
         studentSearch
           ? h(
@@ -657,7 +657,13 @@ export default function BoletinesListView() {
             h(
               "div",
               null,
-              h("strong", null, `${pagination.total} ${pagination.total === 1 ? "boletín" : "boletines"}`),
+              h(
+                "strong",
+                null,
+                esDocente
+                  ? `${pagination.total} ${pagination.total === 1 ? "estudiante" : "estudiantes"}`
+                  : `${pagination.total} ${pagination.total === 1 ? "boletín" : "boletines"}`
+              ),
               h("span", null, isFiltered ? "según los filtros aplicados" : "en la nómina activa")
             )
           )
@@ -714,7 +720,7 @@ export default function BoletinesListView() {
       ? isMobileView
         ? h(
             "div",
-            { className: "boletines-cards-list", "aria-label": "Listado de boletines de alumnos" },
+            { className: "boletines-cards-list", "aria-label": esDocente ? "Listado de alumnos para planilla" : "Listado de boletines de alumnos" },
             students.map((alumno) => {
               const tieneCalificaciones = alumnoTieneNotas(resumenesCursos, alumno);
               const iniciales = `${alumno.apellido?.charAt(0) || ""}${alumno.nombre?.charAt(0) || ""}`;
@@ -773,30 +779,32 @@ export default function BoletinesListView() {
                 h(
                   "div",
                   { className: "boletin-mobile-card__actions" },
+                  !esDocente
+                    ? h(
+                        "button",
+                        {
+                          type: "button",
+                          className: "boletin-btn-open boletin-mobile-btn boletin-mobile-btn--primary",
+                          onClick: () => {
+                            setPlanillaModalOpen(false);
+                            setAlumnoSeleccionado(alumno);
+                          },
+                          title: `Abrir Boletín Oficial de ${alumno.nombre} ${alumno.apellido}`
+                        },
+                        h(
+                          "svg",
+                          { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", "aria-hidden": "true" },
+                          h("path", { d: "M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" }),
+                          h("path", { d: "M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" })
+                        ),
+                        "Abrir Boletín"
+                      )
+                    : null,
                   h(
                     "button",
                     {
                       type: "button",
-                      className: "boletin-btn-open boletin-mobile-btn boletin-mobile-btn--primary",
-                      onClick: () => {
-                        setPlanillaModalOpen(false);
-                        setAlumnoSeleccionado(alumno);
-                      },
-                      title: `Abrir Boletín Oficial de ${alumno.nombre} ${alumno.apellido}`
-                    },
-                    h(
-                      "svg",
-                      { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", "aria-hidden": "true" },
-                      h("path", { d: "M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" }),
-                      h("path", { d: "M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" })
-                    ),
-                    "Abrir Boletín"
-                  ),
-                  h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "boletin-btn-open boletin-mobile-btn boletin-mobile-btn--secondary",
+                      className: `boletin-btn-open boletin-mobile-btn ${esDocente ? "boletin-mobile-btn--primary" : "boletin-mobile-btn--secondary"}`,
                       onClick: () => {
                         setAlumnoSeleccionado(alumno);
                         setPlanillaModalOpen(true);
@@ -888,25 +896,27 @@ export default function BoletinesListView() {
                       h(
                         "div",
                         { style: { display: "inline-flex", alignItems: "center", gap: "8px", justifyContent: "center", flexWrap: "wrap" } },
-                        h(
-                          "button",
-                          {
-                            type: "button",
-                            className: "boletin-btn-open",
-                            onClick: () => {
-                              setPlanillaModalOpen(false);
-                              setAlumnoSeleccionado(alumno);
-                            },
-                            title: `Abrir Boletín Oficial de ${alumno.nombre} ${alumno.apellido}`
-                          },
-                          h(
-                            "svg",
-                            { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2" },
-                            h("path", { d: "M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" }),
-                            h("path", { d: "M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" })
-                          ),
-                          "Abrir Boletín"
-                        ),
+                        !esDocente
+                          ? h(
+                              "button",
+                              {
+                                type: "button",
+                                className: "boletin-btn-open",
+                                onClick: () => {
+                                  setPlanillaModalOpen(false);
+                                  setAlumnoSeleccionado(alumno);
+                                },
+                                title: `Abrir Boletín Oficial de ${alumno.nombre} ${alumno.apellido}`
+                              },
+                              h(
+                                "svg",
+                                { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2" },
+                                h("path", { d: "M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" }),
+                                h("path", { d: "M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" })
+                              ),
+                              "Abrir Boletín"
+                            )
+                          : null,
                         h(
                           "button",
                           {
@@ -1067,11 +1077,12 @@ export default function BoletinesListView() {
             setAlumnoSeleccionado(null);
           },
           alumnoInicial: alumnoSeleccionado,
-          cursoInicial: selectedCurso !== "todos" ? selectedCurso : (alumnoSeleccionado?.curso || asignacionesDocente?.[0]?.curso || "1°"),
-          divisionInicial: selectedDivision !== "todas" ? selectedDivision : (alumnoSeleccionado?.division || asignacionesDocente?.[0]?.division || "1"),
+          soloAlumno: Boolean(alumnoSeleccionado),
+          cursoInicial: alumnoSeleccionado?.curso || (selectedCurso !== "todos" ? selectedCurso : (asignacionesDocente?.[0]?.curso || "1°")),
+          divisionInicial: alumnoSeleccionado?.division || (selectedDivision !== "todas" ? selectedDivision : (asignacionesDocente?.[0]?.division || "1")),
           materiaInicial: asignacionesDocente?.find((a) => {
-            const c = selectedCurso !== "todos" ? selectedCurso : alumnoSeleccionado?.curso;
-            const d = selectedDivision !== "todas" ? selectedDivision : alumnoSeleccionado?.division;
+            const c = alumnoSeleccionado?.curso || (selectedCurso !== "todos" ? selectedCurso : undefined);
+            const d = alumnoSeleccionado?.division || (selectedDivision !== "todas" ? selectedDivision : undefined);
             return a.curso === c && String(a.division) === String(d);
           })?.materia || asignacionesDocente?.[0]?.materia || undefined,
           estudiantesIniciales: students,
@@ -1081,8 +1092,8 @@ export default function BoletinesListView() {
         })
       : null,
 
-    // Modal de Boletín Digital Oficial
-    !planillaModalOpen && alumnoSeleccionado
+    // Modal de Boletín Digital Oficial (no disponible para docentes)
+    !esDocente && !planillaModalOpen && alumnoSeleccionado
       ? h(BoletinOficialModal, {
           abierto: Boolean(alumnoSeleccionado),
           onCerrar: () => setAlumnoSeleccionado(null),
