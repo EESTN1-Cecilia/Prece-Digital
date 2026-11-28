@@ -68,6 +68,7 @@ export function PlanillaCalificacionesModal({
   abierto,
   onCerrar,
   alumnoInicial = null,
+  soloAlumno = false,
   cursoInicial = null,
   divisionInicial = null,
   materiaInicial = null,
@@ -79,6 +80,7 @@ export function PlanillaCalificacionesModal({
   tituloMateria = null
 }) {
   const user = useUsuarioActual();
+  const modoSoloAlumno = Boolean(soloAlumno && alumnoInicial);
 
   // Bloquear scrollbar del fondo mientras el modal esté abierto
   useEffect(() => {
@@ -126,24 +128,40 @@ export function PlanillaCalificacionesModal({
       }));
     };
 
+    let listaFinal;
     if (baseDocente.length > 0) {
       if (!esDocente && cRef) {
         const tieneCurso = baseDocente.some(
           (a) => Number(String(a.anio || a.curso || "").replace(/\D/g, "")) === anioRef && String(a.division).replace(/\D/g, "") === divRef
         );
         if (!tieneCurso) {
-          return [...materiasDelCurso(anioRef, divRef, alumnoInicial?.orientacion), ...baseDocente];
+          listaFinal = [...materiasDelCurso(anioRef, divRef, alumnoInicial?.orientacion), ...baseDocente];
+        } else {
+          listaFinal = baseDocente;
         }
+      } else {
+        listaFinal = baseDocente;
       }
-      return baseDocente;
+    } else if (cRef) {
+      listaFinal = materiasDelCurso(anioRef, divRef, alumnoInicial?.orientacion);
+    } else {
+      listaFinal = ASIGNACIONES_DEFAULT;
     }
 
-    if (cRef) {
-      return materiasDelCurso(anioRef, divRef, alumnoInicial?.orientacion);
+    // Si la planilla se abrió para un único alumno, acotar las materias a su curso y división
+    if (modoSoloAlumno && cRef) {
+      const delCursoAlumno = listaFinal.filter(
+        (a) =>
+          Number(String(a.anio || a.curso || "").replace(/\D/g, "")) === anioRef &&
+          String(a.division || "").replace(/\D/g, "") === divRef
+      );
+      if (delCursoAlumno.length > 0) {
+        return delCursoAlumno;
+      }
     }
 
-    return ASIGNACIONES_DEFAULT;
-  }, [asignacionesDocente, user?.assignments, alumnoInicial, cursoInicial, divisionInicial, esDocente]);
+    return listaFinal;
+  }, [asignacionesDocente, user?.assignments, alumnoInicial, cursoInicial, divisionInicial, esDocente, modoSoloAlumno]);
 
   const claveAsignacion = (a) =>
     `${a.curso || `${a.anio || 1}°`}-${String(a.division || "1").replace(/\D/g, "") || "1"}-${a.materia || "Matemática"}`;
@@ -313,40 +331,45 @@ export function PlanillaCalificacionesModal({
     try {
       let rawList = [];
 
-      // Siempre se carga la nómina COMPLETA de la división (todas las páginas);
-      // estudiantesIniciales (una sola página del listado) solo es respaldo.
-      const coincide = (alu) => {
-        const cNum = Number(String(alu.curso || "").replace(/\D/g, ""));
-        const dStr = String(alu.division || "").replace(/\D/g, "");
-        return cNum === anioNum && dStr === divisionStr;
-      };
-      try {
-        const res = await StudentsService.getTodosLosAlumnos({
-          curso: `${anioNum}°`,
-          division: divisionStr,
-          estado: "activo",
-          sortBy: "apellido",
-          sortOrder: "asc"
-        });
-        rawList = res?.data || [];
-      } catch (errCarga) {
-        console.error("No se pudo cargar la nómina completa; se usa la lista recibida:", errCarga);
-      }
-      if (rawList.length === 0) {
-        rawList = (estudiantesIniciales || []).filter(coincide);
-      }
+      if (modoSoloAlumno && alumnoInicial) {
+        // Planilla individual: mostrar y permitir editar únicamente al alumno seleccionado
+        rawList = [alumnoInicial];
+      } else {
+        // Siempre se carga la nómina COMPLETA de la división (todas las páginas);
+        // estudiantesIniciales (una sola página del listado) solo es respaldo.
+        const coincide = (alu) => {
+          const cNum = Number(String(alu.curso || "").replace(/\D/g, ""));
+          const dStr = String(alu.division || "").replace(/\D/g, "");
+          return cNum === anioNum && dStr === divisionStr;
+        };
+        try {
+          const res = await StudentsService.getTodosLosAlumnos({
+            curso: `${anioNum}°`,
+            division: divisionStr,
+            estado: "activo",
+            sortBy: "apellido",
+            sortOrder: "asc"
+          });
+          rawList = res?.data || [];
+        } catch (errCarga) {
+          console.error("No se pudo cargar la nómina completa; se usa la lista recibida:", errCarga);
+        }
+        if (rawList.length === 0) {
+          rawList = (estudiantesIniciales || []).filter(coincide);
+        }
 
-      // Planilla de un grupo de taller: solo los alumnos de ese grupo
-      if (soloAlumnosIds) rawList = rawList.filter((alu) => soloAlumnosIds.includes(alu.id));
+        // Planilla de un grupo de taller: solo los alumnos de ese grupo
+        if (soloAlumnosIds) rawList = rawList.filter((alu) => soloAlumnosIds.includes(alu.id));
 
-      // Si alumnoInicial pertenece a este curso y división y no está en la lista, incluirlo
-      if (alumnoInicial) {
-        const cInit = Number(String(alumnoInicial.curso || "").replace(/\D/g, ""));
-        const dInit = String(alumnoInicial.division || "").replace(/\D/g, "");
-        if (cInit === anioNum && dInit === divisionStr) {
-          const yaEsta = rawList.some((a) => a.id === alumnoInicial.id || a.dni === alumnoInicial.dni);
-          if (!yaEsta) {
-            rawList = [alumnoInicial, ...rawList];
+        // Si alumnoInicial pertenece a este curso y división y no está en la lista, incluirlo
+        if (alumnoInicial) {
+          const cInit = Number(String(alumnoInicial.curso || "").replace(/\D/g, ""));
+          const dInit = String(alumnoInicial.division || "").replace(/\D/g, "");
+          if (cInit === anioNum && dInit === divisionStr) {
+            const yaEsta = rawList.some((a) => a.id === alumnoInicial.id || a.dni === alumnoInicial.dni);
+            if (!yaEsta) {
+              rawList = [alumnoInicial, ...rawList];
+            }
           }
         }
       }
@@ -394,6 +417,7 @@ export function PlanillaCalificacionesModal({
     divisionStr,
     estudiantesIniciales,
     alumnoInicial,
+    modoSoloAlumno,
     soloAlumnosIds,
     notasDeRegistro,
     cicloLectivo
@@ -665,22 +689,24 @@ export function PlanillaCalificacionesModal({
             h("span", null, "Guardar Calificaciones")
           ),
 
-          // Alternar orden
-          h(
-            "button",
-            {
-              type: "button",
-              className: "matriz-btn matriz-btn--secondary",
-              onClick: handleAlternarOrden,
-              title: "Alternar orden de alumnos"
-            },
-            h(
-              "svg",
-              { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2" },
-              h("path", { d: "M3 6h18M6 12h12M10 18h4" })
-            ),
-            h("span", null, `Ordenar: ${ordenCampo === "numero" ? "Por Nº" : ordenDir === "asc" ? "A-Z" : "Z-A"}`)
-          ),
+          // Alternar orden (solo cuando hay más de un alumno)
+          !modoSoloAlumno
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  className: "matriz-btn matriz-btn--secondary",
+                  onClick: handleAlternarOrden,
+                  title: "Alternar orden de alumnos"
+                },
+                h(
+                  "svg",
+                  { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2" },
+                  h("path", { d: "M3 6h18M6 12h12M10 18h4" })
+                ),
+                h("span", null, `Ordenar: ${ordenCampo === "numero" ? "Por Nº" : ordenDir === "asc" ? "A-Z" : "Z-A"}`)
+              )
+            : null,
 
           // Exportar Excel
           h(

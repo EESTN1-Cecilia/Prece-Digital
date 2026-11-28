@@ -45,6 +45,14 @@ export default function AlumnoPerfilView({ id, ruta }) {
 
   const studentId = getStudentId();
   const user = useUsuarioActual();
+  const esDocente =
+    user?.rol === "docente" ||
+    (Array.isArray(user?.roles) &&
+      user.roles.includes("docente") &&
+      !user.roles.includes("admin") &&
+      !user.roles.includes("director") &&
+      !user.roles.includes("secretario") &&
+      !user.roles.includes("secretaria"));
   const esPreceptor = user?.rol === "preceptor" || (Array.isArray(user?.roles) && user.roles.includes("preceptor") && !user.roles.includes("admin") && !user.roles.includes("secretario") && !user.roles.includes("director"));
   const puedeModificarAlumno = !esPreceptor && (user?.roles?.length ? puede(user, PERMISOS.alumnosEditar) : true);
 
@@ -438,7 +446,7 @@ export default function AlumnoPerfilView({ id, ruta }) {
       onOpenEditModal: () => setEditModalOpen(true),
       onOpenObservationModal: () => setObservationModalOpen(true),
       onOpenMatrizModal: () => setMatrizModalOpen(true),
-      onOpenBoletinModal: () => setBoletinOpen(true)
+      onOpenBoletinModal: esDocente ? null : () => setBoletinOpen(true)
     }),
 
     // Renderizado condicional del contenido según la Pestaña Activa
@@ -459,7 +467,7 @@ export default function AlumnoPerfilView({ id, ruta }) {
         ? h(StudentAcademicTab, {
             situacionAcademica,
             materias,
-            onOpenBoletin: () => setBoletinOpen(true)
+            onOpenBoletin: esDocente ? null : () => setBoletinOpen(true)
           })
         : null,
 
@@ -489,7 +497,7 @@ export default function AlumnoPerfilView({ id, ruta }) {
             onOpenRite: () => setRiteOpen(true),
             onOpenPlanillaCalificaciones: () => setPlanillaCalificacionesOpen(true),
             onOpenMatriz: () => setMatrizModalOpen(true),
-            onOpenBoletin: () => setBoletinOpen(true)
+            onOpenBoletin: esDocente ? null : () => setBoletinOpen(true)
           })
         : null,
 
@@ -535,7 +543,9 @@ export default function AlumnoPerfilView({ id, ruta }) {
     h(PlanillaCalificacionesModal, {
       abierto: planillaCalificacionesOpen,
       onCerrar: () => setPlanillaCalificacionesOpen(false),
-      alumnoInicial: alumnoCompleto
+      alumnoInicial: alumnoCompleto,
+      soloAlumno: true,
+      esDocente
     }),
 
     // Modales de Acciones
@@ -578,7 +588,7 @@ export default function AlumnoPerfilView({ id, ruta }) {
       permitirSeleccionarAlumno: false
     }),
 
-    boletinOpen
+    !esDocente && boletinOpen
       ? h(BoletinDigitalModal, {
           abierto: boletinOpen,
           onCerrar: () => setBoletinOpen(false),
