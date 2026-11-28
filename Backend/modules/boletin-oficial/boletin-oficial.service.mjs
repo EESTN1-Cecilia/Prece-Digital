@@ -16,6 +16,7 @@ import { interpretarValor } from "../grades/catalogo.mjs";
 import { ultimaCalificacion, cicloLectivoActual } from "../student-portal/catalogo.mjs";
 import { exigirPeriodoHabilitado, puedeCargar } from "../grades/periodos-carga.service.mjs";
 import boletinOficialRepository from "./boletin-oficial.repository.mjs";
+import { PLANES_BOLETIN } from "../../../Shared/src/planes-boletin.mjs";
 
 /* Campo de pantalla -> periodo del backend. Diciembre y febrero son instancias
    del registro anual (cuatrimestre null); febrero es posterior y prevalece. */
@@ -83,6 +84,29 @@ function armar(alumno, anio) {
   };
 }
 
+const normalizarMateria = (nombre) => String(nombre ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+function materiaCompleta(fila) {
+  return Boolean(fila?.informe1 && fila?.informe2);
+}
+
+/* Materias del plan del alumno: formacion general + tecnica (o la de su orientacion
+   en el ciclo superior), igual que la planilla de calificaciones. */
+function materiasDelPlan(alumno) {
+  const plan = PLANES_BOLETIN[Number(alumno.curso)];
+  if (!plan) return [];
+  const orientacion = String(alumno.orientacion ?? "").toUpperCase().includes("INFORM") ? "informatica" : "programacion";
+  return [...(plan.formacionGeneral ?? []), ...(plan.tcoEspecifica ?? plan.orientaciones?.[orientacion] ?? [])];
+}
+
+function estadoBoletin(alumno, notas, materiasConNota) {
+  if (materiasConNota === 0) return "sin_notas";
+  const plan = materiasDelPlan(alumno);
+  if (plan.length === 0) return "parcial";
+  const porClave = new Map(Object.entries(notas).map(([nombre, fila]) => [normalizarMateria(nombre), fila]));
+  return plan.every((materia) => materiaCompleta(porClave.get(normalizarMateria(materia)))) ? "completo" : "parcial";
+}
+
 function exigirAlumno(alumnoId) {
   const alumno = studentRepository.findById(alumnoId);
   if (!alumno) throw noEncontrado("El alumno");
@@ -148,15 +172,28 @@ export const boletinOficialService = {
     const alumnos = studentRepository.all().filter((alumno) => alumno.isActive !== false && Number(alumno.curso) === curso && String(alumno.division) === division);
     const materias = {};
     const conNotas = [];
+    /* Por materia: quienes tienen alguna nota y quienes la tienen completa (los dos
+       informes cuatrimestrales). Sirve para el estado de cada catedra, tambien de
+       un grupo de taller (se cuenta solo a los alumnos del grupo). */
+    const materiasAlumnos = {};
+    /* Por alumno: "completo" (todas las materias de su plan con los dos informes),
+       "parcial" (al menos una nota) o "sin_notas". */
+    const estadoAlumnos = {};
 
     for (const alumno of alumnos) {
       const notas = armar(alumno, anio).notas;
       const nombres = Object.keys(notas).filter((nombre) => Object.values(notas[nombre]).some(Boolean));
       if (nombres.length > 0) conNotas.push(alumno.id);
-      for (const nombre of nombres) materias[nombre] = (materias[nombre] ?? 0) + 1;
+      for (const nombre of nombres) {
+        materias[nombre] = (materias[nombre] ?? 0) + 1;
+        materiasAlumnos[nombre] ??= { con: [], completas: [] };
+        materiasAlumnos[nombre].con.push(alumno.id);
+        if (materiaCompleta(notas[nombre])) materiasAlumnos[nombre].completas.push(alumno.id);
+      }
+      estadoAlumnos[alumno.id] = estadoBoletin(alumno, notas, nombres.length);
     }
 
-    return { anio, curso, division, alumnos: alumnos.length, conNotas, materias };
+    return { anio, curso, division, alumnos: alumnos.length, conNotas, materias, materiasAlumnos, estadoAlumnos };
   },
 
   guardar(alumnoId, cuerpo, user) {

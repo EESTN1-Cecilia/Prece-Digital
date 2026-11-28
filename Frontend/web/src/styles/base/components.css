@@ -3566,3 +3566,210 @@ input[type="date"].form-input:focus {
   width: min(440px, 100%);
   margin: 0 auto;
 }
+
+/* ---------- Modal de informes y comunicados de Direccion ---------- */
+.informe-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: informe-modal-fondo 160ms ease-out;
+}
+.informe-modal__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: calc(100vh - 48px);
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #4f46e5;
+  border-radius: 16px;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+  animation: informe-modal-panel 180ms ease-out;
+}
+.informe-modal__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+.informe-modal__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.informe-modal__destino {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7c3aed;
+  background: #f3e8ff;
+}
+.informe-modal__destino--ambos { color: #15803d; background: #dcfce7; }
+.informe-modal__destino--docentes { color: #1d4ed8; background: #dbeafe; }
+.informe-modal__fecha { font-size: 13px; color: #64748b; }
+.informe-modal__cerrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+.informe-modal__cerrar:hover { background: #f1f5f9; color: #0f172a; }
+.informe-modal__cerrar:focus-visible,
+.informe-modal__descargar:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+.informe-modal__cuerpo {
+  padding: 12px 20px 16px;
+  overflow-y: auto;
+}
+.informe-modal__titulo {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 1.3;
+  color: #0f172a;
+}
+.informe-modal__texto {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #334155;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.informe-modal__adjunto {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.informe-modal__adjunto-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.informe-modal__adjunto-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+  color: #0f172a;
+}
+.informe-modal__adjunto-datos strong { overflow-wrap: anywhere; }
+.informe-modal__adjunto-datos span { font-size: 12px; color: #64748b; }
+.informe-modal__descargar {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #4f46e5;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.informe-modal__descargar:hover { background: #4338ca; }
+.informe-modal__descargar:disabled { background: #a5b4fc; cursor: progress; }
+.informe-modal__previa {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+.informe-modal__previa--pdf { height: min(60vh, 560px); }
+.informe-modal__previa--imagen { padding: 8px; text-align: center; }
+.informe-modal__previa--imagen img { max-width: 100%; max-height: 60vh; object-fit: contain; }
+.informe-modal__previa--cargando {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 160px;
+  color: #64748b;
+  font-size: 14px;
+}
+.informe-modal__esqueleto {
+  width: 70%;
+  height: 90px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: informe-modal-brillo 1.2s linear infinite;
+}
+.informe-modal__aviso { margin: 12px 0 0; font-size: 14px; color: #475569; }
+.informe-modal__aviso--error { color: #b91c1c; }
+.informe-modal__pie {
+  padding: 10px 20px 14px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 13px;
+  color: #64748b;
+}
+/* Tarjetas que abren el modal */
+.informe-abrible { cursor: pointer; transition: box-shadow 150ms ease, transform 150ms ease; }
+.informe-abrible:hover { box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); transform: translateY(-1px); }
+.informe-abrible:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+.informe-abrible__ver { margin-top: 6px; font-size: 13px; font-weight: 600; color: #4f46e5; }
+
+@keyframes informe-modal-fondo { from { opacity: 0; } to { opacity: 1; } }
+@keyframes informe-modal-panel { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes informe-modal-brillo { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+@media (max-width: 600px) {
+  .informe-modal { padding: 12px; align-items: flex-end; }
+  .informe-modal__panel { max-height: calc(100vh - 24px); border-radius: 16px 16px 12px 12px; }
+  .informe-modal__previa--pdf { height: 50vh; }
+  .informe-modal__descargar { width: 100%; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .informe-modal, .informe-modal__panel, .informe-modal__esqueleto { animation: none; }
+  .informe-abrible, .informe-abrible:hover { transition: none; transform: none; }
+}
+
+/* ---------- Emblema de carga: el contorno ondulado gira ---------- */
+.emblema-carga {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 32px 16px;
+  text-align: center;
+}
+.emblema-carga__svg { display: block; }
+.emblema-carga__contorno {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  animation: emblema-giro 2.4s linear infinite;
+}
+.emblema-carga__palabra {
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #3d4a9a;
+}
+.emblema-carga__detalle { margin: 0; font-size: 13px; color: #64748b; }
+@keyframes emblema-giro { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .emblema-carga__contorno { animation-duration: 6s; }
+}
+.ui-cargando-pantalla { min-height: 50vh; justify-content: center; }

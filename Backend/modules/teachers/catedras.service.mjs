@@ -171,8 +171,18 @@ export function registrarCatedrasDeDocente(usuario, cargo) {
 }
 
 export const catedrasService = {
+  /* Cada profesor sale con apellido y nombres del legajo del personal, para que las
+     pantallas lo muestren como "Apellido, Nombre" sin adivinar cual es el apellido. */
   listar() {
-    return getStore().catedras;
+    return getStore().catedras.map((catedra) => {
+      if (!catedra.profesor?.id) return catedra;
+      const usuario = userRepository.findById(catedra.profesor.id);
+      if (!usuario) return catedra;
+      return {
+        ...catedra,
+        profesor: { ...catedra.profesor, apellido: usuario.apellido ?? null, nombres: usuario.nombre ?? null }
+      };
+    });
   },
 
   reemplazar(cuerpo = {}) {

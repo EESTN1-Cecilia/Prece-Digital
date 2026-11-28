@@ -261,7 +261,8 @@ export const usersService = {
       } catch (error) {
         console.error(`[personal] no se pudo guardar el alta de ${datos.email}: ${error.message}`);
         catedras?.deshacer();
-        userRepository.remove(usuario.id);
+        /* Se busca por correo: si la sincronizacion llego a renumerar la cuenta, su id ya no es usuario.id. */
+        userRepository.remove(userRepository.findByEmail(datos.email, { includeInactive: true })?.id ?? usuario.id);
         sincronizarDocentes();
         throw errorHttp(500, "PERSONAL_NO_GUARDADO", "No se pudo guardar la cuenta en la base de datos. Intenta de nuevo; si sigue fallando, avisa al administrador del sistema.");
       }

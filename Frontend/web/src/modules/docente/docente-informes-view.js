@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { h } from "../../layouts/site-layout.js";
 import { pedir } from "../../services/http.js";
 import { formatearFechaInforme } from "../director/components/informes-section.js";
+import { InformeModal, propsAbrible } from "../../components/common/informe-modal.js";
 
 /* Informes y comunicados que Dirección dirigió a docentes.
 
@@ -38,6 +39,7 @@ export default function DocenteInformesView() {
   const [informes, setInformes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  const [informeAbierto, setInformeAbierto] = useState(null);
   const [descarga, setDescarga] = useState({ informeId: null, error: "" });
 
   const cargar = useCallback(async () => {
@@ -121,7 +123,7 @@ export default function DocenteInformesView() {
               informes.map((informe) =>
                 h(
                   "article",
-                  { key: informe.id, className: "director-informe-item" },
+                  { key: informe.id, className: "director-informe-item informe-abrible", ...propsAbrible(() => setInformeAbierto(informe), informe.titulo) },
                   h(
                     "div",
                     { className: "director-informe-item__top" },
@@ -149,7 +151,14 @@ export default function DocenteInformesView() {
                       informe.archivo.descargable
                         ? h(
                           "button",
-                          { type: "button", disabled: descarga.informeId === informe.id, onClick: () => descargar(informe.id) },
+                          {
+                            type: "button",
+                            disabled: descarga.informeId === informe.id,
+                            onClick: (evento) => {
+                              evento.stopPropagation();
+                              descargar(informe.id);
+                            }
+                          },
                           descarga.informeId === informe.id ? "Descargando..." : "Descargar"
                         )
                         : null
@@ -159,6 +168,13 @@ export default function DocenteInformesView() {
                 )
               )
             )
-    )
+    ),
+    informeAbierto
+      ? h(InformeModal, {
+          informe: informeAbierto,
+          rutaArchivo: `/api/v1/informes-direccion/${encodeURIComponent(informeAbierto.id)}/archivo`,
+          onCerrar: () => setInformeAbierto(null)
+        })
+      : null
   );
 }

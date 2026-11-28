@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { InformeModal } from "../../components/common/informe-modal.js";
 import { h, IconoFigma } from "../../layouts/site-layout.js";
 import { useUsuarioActual } from "../../estado/index.js";
 import { LoadingState, EmptyState, ErrorState } from "../../components/common/state-handlers.js";
@@ -11,7 +12,8 @@ import { CursoDistribucionGrafico } from "../../components/dashboard/curso-distr
 import { PlanillaCalificacionesModal, obtenerClavesMateriaBoletin } from "../documents/planilla-calificaciones-modal.js";
 import { BoletinOficialModal } from "../students/components/boletin-oficial-modal.js";
 import { imprimirBoletinesDeAlumnos, descargarBoletinesDeAlumnos } from "../boletin/boletin-oficial-pdf.js";
-import { alumnoTieneNotas, materiaTieneNotas, useResumenCursos } from "../boletin/use-resumen-cursos.js";
+import { estadoBoletinAlumno, estadoCalificacionMateria, useResumenCursos, ESTADOS_CALIFICACION } from "../boletin/use-resumen-cursos.js";
+import { alumnosDelGrupo } from "../../utils/grupo-taller.js";
 import { AlumnoMatrizModal } from "../students/alumno-matriz-wiew.js";
 
 // Helper SVG Icons
@@ -187,6 +189,7 @@ export default function DashboardView() {
   const [alumnos, setAlumnos] = useState([]);
   const [divisiones, setDivisiones] = useState([]);
   const [informesDireccion, setInformesDireccion] = useState([]);
+  const [informeAbierto, setInformeAbierto] = useState(null);
   const [inasistenciasMes, setInasistenciasMes] = useState(null);
 
   // Filtros para la sección "Docentes y Materias" (Estilo Foto 2)
@@ -555,9 +558,24 @@ export default function DashboardView() {
                     const fechaFormateada = inf.fecha ? formatearFechaVisual(inf.fecha) : "";
                     const esAmbos = inf.destinatarios === "ambos";
 
+                    const abrir = () => setInformeAbierto(inf);
                     return h(
                       "article",
-                      { key: inf.id || inf.titulo, className: "preceptoria-informe-card" },
+                      {
+                        key: inf.id || inf.titulo,
+                        className: "preceptoria-informe-card informe-abrible",
+                        role: "button",
+                        tabIndex: 0,
+                        "aria-haspopup": "dialog",
+                        "aria-label": `Abrir comunicado: ${inf.titulo || "Informe de Dirección"}`,
+                        onClick: abrir,
+                        onKeyDown: (evento) => {
+                          if (evento.key === "Enter" || evento.key === " ") {
+                            evento.preventDefault();
+                            abrir();
+                          }
+                        }
+                      },
                       h(
                         "div",
                         { className: "preceptoria-informe-card__top" },
@@ -582,11 +600,19 @@ export default function DashboardView() {
                         "div",
                         { className: "preceptoria-informe-footer" },
                         `Emitido por: ${inf.autor || "Dirección General"}`
-                      )
+                      ),
+                      h("span", { className: "informe-abrible__ver", "aria-hidden": "true" }, inf.archivo?.nombre ? "Ver comunicado y adjunto →" : "Ver comunicado →")
                     );
                   })
                 )
               )
+            : null,
+          informeAbierto
+            ? h(InformeModal, {
+                informe: informeAbierto,
+                rutaArchivo: informeAbierto.id ? `/api/v1/informes-direccion/${encodeURIComponent(informeAbierto.id)}/archivo` : null,
+                onCerrar: () => setInformeAbierto(null)
+              })
             : null,
 
           // 2. Métricas Propias de Preceptoría (4 Tarjetas Modernas)
@@ -1035,7 +1061,11 @@ export default function DashboardView() {
 
           // Tabla interactiva estilo Foto 2
           catedrasFiltradas.length === 0
-            ? h(EmptyState, { mensaje: "No se encontraron asignaciones docentes para los filtros seleccionados." })
+            ? h(EmptyState, {
+                mensaje: catedrasDocentes.length === 0
+                  ? "Dirección todavía no asignó docentes a las materias de tus cursos. Cuando lo haga, aparecen acá con su planilla."
+                  : "No se encontraron asignaciones docentes para los filtros seleccionados."
+              })
             : h(
                 "div",
                 { className: "preceptoria-table-wrap" },
@@ -1048,13 +1078,12 @@ export default function DashboardView() {
                     h(
                       "tr",
                       null,
-                      h("th", null, "Docente / Profesor/a"),
+                      h("th", null, "Docente (Apellido y Nombre)"),
                       h("th", null, "Materia"),
-                      h("th", null, "Curso / Div"),
-                      h("th", null, "Turno"),
-                      h("th", null, "Carga Horaria"),
-                      h("th", null, "Estado Calificación"),
-                      h("th", { style: { textAlign: "center" } }, "Acción")
+                      h("th", null, "Curso"),
+                      h("th", null, "Aula o Taller (Grupo)"),
+                      h("th", null, "Estado de calificación"),
+                      h("th", { style: { textAlign: "center" } }, "Planilla")
                     )
                   ),
                   h(
@@ -1062,14 +1091,33 @@ export default function DashboardView() {
                     null,
                     catedrasFiltradas.map((asig, index) => {
                       const prof = asig.profesor;
-                      const nombreDocente = prof?.nombre || "Sin Asignar";
+                      /* "Apellido, Nombre" con los datos del legajo del docente. */
+                      const nombreDocente = prof
+                        ? prof.apellido && prof.nombres
+                          ? `${String(prof.apellido).toUpperCase()}, ${prof.nombres}`
+                          : prof.nombre || "Docente sin nombre"
+                        : "Sin asignar";
                       const inicial = nombreDocente.charAt(0).toUpperCase();
                       const anioNum = String(asig.anio || asig.curso || "1").replace(/\D/g, "");
                       const divNum = String(asig.numDivision || asig.division || "1").replace(/\D/g, "");
                       const cursoBadge = `${anioNum}° ${divNum}`;
 
-                      // Verificamos si hay notas cargadas para esta materia
-                      const tieneCalifs = materiaTieneNotas(resumenesCatedras, anioNum, divNum, obtenerClavesMateriaBoletin(asig.materia, Number(anioNum) || 1));
+                      // Estado de la materia: asentada (todos completos), pendiente o sin registro
+                      const grupo = asig.grupoTaller ? String(asig.grupoTaller).trim() : "";
+                      const idsGrupo = grupo
+                        ? alumnosDelGrupo(
+                            alumnos.filter((alu) => String(alu.curso ?? "").replace(/\D/g, "") === anioNum && String(alu.division ?? "").replace(/\D/g, "") === divNum),
+                            grupo
+                          ).map((alu) => alu.id)
+                        : null;
+                      const estadoCalif = estadoCalificacionMateria(
+                        resumenesCatedras,
+                        anioNum,
+                        divNum,
+                        obtenerClavesMateriaBoletin(asig.materia, Number(anioNum) || 1),
+                        idsGrupo
+                      );
+                      const varianteCalif = estadoCalif === "asentadas" ? "ready" : estadoCalif === "pendiente" ? "pending" : estadoCalif ? "empty" : "loading";
 
                       return h(
                         "tr",
@@ -1098,16 +1146,24 @@ export default function DashboardView() {
                         h(
                           "td",
                           null,
-                          h("span", { className: "preceptoria-badge-curso" }, cursoBadge)
+                          h("span", { className: "preceptoria-badge-curso" }, cursoBadge),
+                          asig.turno ? h("span", { className: "preceptoria-materia-area" }, asig.turno) : null
                         ),
-                        h("td", null, asig.turno || "Mañana"),
-                        h("td", null, asig.cargaHoraria || `${asig.modulos || 4} mód. semanales`),
                         h(
                           "td",
                           null,
-                          tieneCalifs
-                            ? h("span", { className: "preceptoria-pill-calif preceptoria-pill-calif--ready" }, "● Calificaciones asentadas")
-                            : h("span", { className: "preceptoria-pill-calif preceptoria-pill-calif--pending" }, "● Pendiente de carga")
+                          grupo
+                            ? h("span", { className: "preceptoria-espacio preceptoria-espacio--taller" }, `Taller · Grupo ${grupo}`)
+                            : h("span", { className: "preceptoria-espacio" }, "Aula")
+                        ),
+                        h(
+                          "td",
+                          null,
+                          h(
+                            "span",
+                            { className: `preceptoria-pill-calif preceptoria-pill-calif--${varianteCalif}` },
+                            estadoCalif ? `● ${ESTADOS_CALIFICACION[estadoCalif]}` : "Consultando..."
+                          )
                         ),
                         h(
                           "td",
@@ -1121,7 +1177,7 @@ export default function DashboardView() {
                               title: `Abrir Planilla Oficial de Calificaciones de ${asig.materia} (${cursoBadge})`
                             },
                             h(IconBook, { width: "14", height: "14" }),
-                            "Abrir Planilla"
+                            "Ver planilla"
                           )
                         )
                       );
@@ -1424,7 +1480,8 @@ export default function DashboardView() {
                     "tbody",
                     null,
                     alumnosFiltrados.map((alumno) => {
-                      const tieneCalificaciones = alumnoTieneNotas(resumenesAlumnos, alumno);
+                      const estadoBoletin = estadoBoletinAlumno(resumenesAlumnos, alumno);
+                      const varianteBoletin = estadoBoletin === "asentadas" ? "ready" : estadoBoletin === "pendiente" ? "pending" : estadoBoletin ? "empty" : "loading";
 
                       return h(
                         "tr",
@@ -1459,9 +1516,11 @@ export default function DashboardView() {
                         h(
                           "td",
                           null,
-                          tieneCalificaciones
-                            ? h("span", { className: "preceptoria-pill-calif preceptoria-pill-calif--ready" }, "● Calificaciones asentadas")
-                            : h("span", { className: "preceptoria-pill-calif preceptoria-pill-calif--pending" }, "● Pendiente de carga")
+                          h(
+                            "span",
+                            { className: `preceptoria-pill-calif preceptoria-pill-calif--${varianteBoletin}` },
+                            estadoBoletin ? `● ${ESTADOS_CALIFICACION[estadoBoletin]}` : "Consultando..."
+                          )
                         ),
                         h(
                           "td",
@@ -1557,7 +1616,8 @@ export default function DashboardView() {
               curso: `${parseInt(String(planillaModal.asignacion.anio || planillaModal.asignacion.curso || 1).replace(/\D/g, ""), 10) || 1}°`,
               division: String(planillaModal.asignacion.numDivision || planillaModal.asignacion.division || "1").replace(/\D/g, "") || "1",
               materia: planillaModal.asignacion.materia || "Matemática",
-              turno: planillaModal.asignacion.turno || "Mañana"
+              turno: planillaModal.asignacion.turno || "Mañana",
+              ...(planillaModal.asignacion.grupoTaller ? { grupoTaller: planillaModal.asignacion.grupoTaller } : {})
             }
           ],
           esDocente: false

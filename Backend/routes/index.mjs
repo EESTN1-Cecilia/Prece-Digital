@@ -121,7 +121,7 @@ const rutasDeclaradas = [
   { method: "GET", path: "/api/v1/alumnos/:alumnoId/boletin", middlewares: [verifyToken, required(P.STUDENTS_READ)], handler: studentPortalController.boletinDeAlumno },
 
   /* Catedras asignadas a docentes por la Direccion. */
-  { method: "GET", path: "/api/v1/docentes/catedras", middlewares: [verifyToken, required(P.USERS_READ)], handler: () => ({ data: catedrasService.listar() }) },
+  { method: "GET", path: "/api/v1/docentes/catedras", middlewares: [verifyToken, required(P.TEACHERS_READ)], handler: () => ({ data: catedrasService.listar() }) },
   { method: "PUT", path: "/api/v1/docentes/catedras", middlewares: [verifyToken, required(P.IDENTITY_MANAGE)], handler: ({ body }) => ({ data: catedrasService.reemplazar(body) }) },
 
   /* Suplencias de preceptores. */

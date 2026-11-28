@@ -12,6 +12,7 @@ import { seedDesarrollo } from "../database/seeds/index.mjs";
 import { cargarAusenciasYPreviasDePrueba, cargarNotasDePrueba } from "../database/seeds/alumnos-locales-academia.seed.mjs";
 import studentRepository from "../modules/students/students.repository.mjs";
 import { cicloLectivoActual } from "../modules/student-portal/catalogo.mjs";
+import { PLANES_BOLETIN } from "../../Shared/src/planes-boletin.mjs";
 
 const PUERTO = 4031;
 const base = `http://127.0.0.1:${PUERTO}`;
@@ -145,6 +146,26 @@ test("el resumen de un curso indica quien ya tiene notas y en que materias", asy
   assert.ok(cuerpo.data.conNotas.includes("alu-1"));
   assert.equal(cuerpo.data.materias["Historia"], 1);
   assert.equal((await pedir("/api/v1/boletin-oficial/resumen?curso=1", { token: admin })).status, 400);
+});
+
+test("el resumen dice si el boletin esta completo, pendiente o sin calificaciones", async () => {
+  const admin = await login("admin@prece.local", "Admin123!");
+  for (const id of ["alu-bc-completo", "alu-bc-parcial", "alu-bc-vacio"]) {
+    studentRepository.create({ id, escuelaId: "esc-1", apellido: "Boletin", nombre: id, dni: `39${id.length}0${id.charCodeAt(7)}11`, dniProvisorio: false, curso: 1, division: "9", condicion: "regular", fechaAlta: `${CICLO}-03-01` });
+  }
+  const plan = PLANES_BOLETIN[1];
+  const todas = [...plan.formacionGeneral, ...plan.tcoEspecifica];
+  const completas = Object.fromEntries(todas.map((materia) => [materia, { informe1: "8", informe2: "9" }]));
+  assert.equal((await pedir("/api/v1/boletin-oficial/alumnos/alu-bc-completo", { metodo: "PUT", token: admin, cuerpo: { anio: CICLO, notas: completas } })).status, 200);
+  assert.equal((await pedir("/api/v1/boletin-oficial/alumnos/alu-bc-parcial", { metodo: "PUT", token: admin, cuerpo: { anio: CICLO, notas: { [todas[0]]: { informe1: "7" } } } })).status, 200);
+
+  const { cuerpo } = await pedir(`/api/v1/boletin-oficial/resumen?anio=${CICLO}&curso=1&division=9`, { token: admin });
+  assert.equal(cuerpo.data.estadoAlumnos["alu-bc-completo"], "completo");
+  assert.equal(cuerpo.data.estadoAlumnos["alu-bc-parcial"], "parcial");
+  assert.equal(cuerpo.data.estadoAlumnos["alu-bc-vacio"], "sin_notas");
+  const primera = Object.entries(cuerpo.data.materiasAlumnos).find(([nombre]) => nombre.toUpperCase().replace(/[^A-Z]/g, "") === todas[0].toUpperCase().replace(/[^A-Z]/g, ""))[1];
+  assert.deepEqual(primera.con.sort(), ["alu-bc-completo", "alu-bc-parcial"]);
+  assert.deepEqual(primera.completas, ["alu-bc-completo"]);
 });
 
 test("el docente guarda desde la planilla en sus cursos asignados (1° 1° y 2° 1°) y se refleja en el boletin", async () => {

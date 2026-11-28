@@ -1,12 +1,8 @@
 import { h, ActionButton, IconoFigma } from "../../layouts/site-layout.js";
+import { EmblemaCarga } from "../ui/emblema-carga.js";
 
-export function LoadingState({ mensaje = "Cargando información..." }) {
-  return h(
-    "div",
-    { className: "state-loading", "aria-live": "polite" },
-    h("div", { className: "state-loading__spinner" }),
-    h("p", null, mensaje)
-  );
+export function LoadingState({ mensaje = null }) {
+  return h("div", { className: "state-loading" }, h(EmblemaCarga, { texto: mensaje, tamano: 76 }));
 }
 
 export function EmptyState({ mensaje = "No se encontraron datos disponibles." }) {

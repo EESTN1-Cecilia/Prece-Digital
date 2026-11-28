@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { InformeModal, propsAbrible } from "../../../components/common/informe-modal.js";
 import { h } from "../../../layouts/site-layout.js";
 import { CustomDatePicker } from "../../../components/common/custom-datepicker.js";
 
@@ -114,6 +115,7 @@ export function InformesSection({ informes = [], alEnviar, alEliminar }) {
   const [enviando, setEnviando] = useState(false);
   const [errorForm, setErrorForm] = useState("");
   const [filtroHistorial, setFiltroHistorial] = useState("todos");
+  const [informeAbierto, setInformeAbierto] = useState(null);
 
   const informesFiltrados = useMemo(() => {
     if (filtroHistorial === "todos") return informes;
@@ -429,7 +431,7 @@ export function InformesSection({ informes = [], alEnviar, alEliminar }) {
               const metaDest = OPCIONES_DESTINATARIOS.find((o) => o.id === inf.destinatarios) || OPCIONES_DESTINATARIOS[2];
               return h(
                 "article",
-                { key: inf.id, className: "director-informe-item" },
+                { key: inf.id, className: "director-informe-item informe-abrible", ...propsAbrible(() => setInformeAbierto(inf), inf.titulo) },
                 h(
                   "div",
                   { className: "director-informe-item__top" },
@@ -454,7 +456,11 @@ export function InformesSection({ informes = [], alEnviar, alEliminar }) {
                         type: "button",
                         className: "director-informe-delete-btn",
                         title: "Eliminar informe",
-                        onClick: () => alEliminar(inf.id)
+                        "aria-label": `Eliminar informe: ${inf.titulo || "Informe de Dirección"}`,
+                        onClick: (evento) => {
+                          evento.stopPropagation();
+                          alEliminar(inf.id);
+                        }
                       },
                       h(IconTrash, { width: "14", height: "14" })
                     )
@@ -486,7 +492,14 @@ export function InformesSection({ informes = [], alEnviar, alEliminar }) {
             })
           )
       )
-    )
+    ),
+    informeAbierto
+      ? h(InformeModal, {
+          informe: informeAbierto,
+          rutaArchivo: informeAbierto.id ? `/api/v1/informes-direccion/${encodeURIComponent(informeAbierto.id)}/archivo` : null,
+          onCerrar: () => setInformeAbierto(null)
+        })
+      : null
   );
 }
 

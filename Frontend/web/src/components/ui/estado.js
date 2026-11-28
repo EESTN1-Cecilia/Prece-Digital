@@ -5,6 +5,7 @@
    usuario nunca vea una pantalla quieta sin saber si el sistema sigue trabajando. */
 
 import { h } from "../../layouts/site-layout.js";
+import { EmblemaCarga } from "./emblema-carga.js";
 
 export function Spinner({ tamano = "medio", etiqueta = "Cargando" }) {
   return h(
@@ -30,13 +31,9 @@ export function Cargando({ texto = "Cargando..." }) {
 }
 
 /* Carga de la pantalla completa, para la primera lectura de una vista. */
-export function CargandoPantalla({ texto = "Cargando la informacion..." }) {
-  return h(
-    "div",
-    { className: "ui-cargando-pantalla", role: "status" },
-    h(Spinner, { tamano: "grande", etiqueta: null }),
-    h("p", null, texto)
-  );
+/* Carga de una pantalla entera: emblema con el contorno girando y "Cargando...". */
+export function CargandoPantalla({ texto = null }) {
+  return h("div", { className: "ui-cargando-pantalla" }, h(EmblemaCarga, { texto, tamano: 104 }));
 }
 
 /* Capa sobre un bloque que ya tiene contenido: se usa cuando se recarga algo que
