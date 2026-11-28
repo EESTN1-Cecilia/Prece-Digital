@@ -128,6 +128,14 @@ export const AsistenciasService = {
     return dias;
   },
 
+  /* La planilla guardada en el servidor, o null si todavia no existe. Se pide la
+     respuesta cruda ({ data }) porque `pedir` desenvuelve `data` y, cuando la
+     planilla no existe (data: null), devolveria el cuerpo entero. */
+  async _leerPlanillaServidor(cursoId, mes, anio, materia) {
+    const cuerpo = await pedir(AsistenciasService._consultaPlanilla(cursoId, mes, anio, materia), { crudo: true });
+    return cuerpo?.data ?? null;
+  },
+
   _consultaPlanilla(cursoId, mes, anio, materia) {
     const parametros = new URLSearchParams({ curso: cursoId, anio: String(anio), mes: String(mes) });
     if (materia) parametros.set("materia", materia);
@@ -228,11 +236,10 @@ export const AsistenciasService = {
    */
   async getPlanilla(cursoId, mes = new Date().getMonth() + 1, anio = new Date().getFullYear(), materia = null, soloAlumnosIds = null) {
     const contexto = { cursoId, mes, anio, materia };
-    const [alumnos, respuesta] = await Promise.all([
+    const [alumnos, guardada] = await Promise.all([
       AsistenciasService._alumnosDelCurso(cursoId, soloAlumnosIds),
-      pedir(AsistenciasService._consultaPlanilla(cursoId, mes, anio, materia))
+      AsistenciasService._leerPlanillaServidor(cursoId, mes, anio, materia)
     ]);
-    const guardada = respuesta?.data ?? null;
     let planilla = AsistenciasService._aPantalla(guardada, alumnos, contexto);
 
     /* Sin planilla en el servidor pero con una copia vieja en este navegador:
@@ -248,8 +255,8 @@ export const AsistenciasService = {
         } catch {
           /* Si otra carga simultanea ya la subio, se usa la del servidor (con su
              version); si no, se muestra la copia y al guardar se reintenta. */
-          const otra = await pedir(AsistenciasService._consultaPlanilla(cursoId, mes, anio, materia)).catch(() => null);
-          planilla = otra?.data ? AsistenciasService._aPantalla(otra.data, alumnos, contexto) : migrada;
+          const otra = await AsistenciasService._leerPlanillaServidor(cursoId, mes, anio, materia).catch(() => null);
+          planilla = otra ? AsistenciasService._aPantalla(otra, alumnos, contexto) : migrada;
         }
       }
     }
@@ -396,7 +403,8 @@ export const AsistenciasService = {
   async guardarPlanilla(planilla) {
     const respuesta = await pedir(AsistenciasService._consultaPlanilla(planilla.cursoId, planilla.mes, planilla.anio, planilla.materia), {
       method: "PUT",
-      body: JSON.stringify(AsistenciasService._aServidor(planilla))
+      body: JSON.stringify(AsistenciasService._aServidor(planilla)),
+      crudo: true
     });
     const guardada = respuesta?.data ?? null;
     const actualizado = {
