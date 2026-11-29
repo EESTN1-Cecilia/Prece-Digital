@@ -46,8 +46,28 @@ export const OPCIONES_DESTINATARIOS = [
     sublabel: "Aparece en el panel del Docente",
     badge: "Docentes",
     colorClass: "director-informe-dest--docentes"
+  },
+  {
+    id: "personal",
+    label: "Docentes y Preceptores",
+    sublabel: "Todo el personal de la escuela",
+    badge: "Docentes y Preceptores",
+    colorClass: "director-informe-dest--personal"
+  },
+  {
+    id: "todos",
+    label: "Toda la comunidad",
+    sublabel: "Alumnos, preceptores y docentes",
+    badge: "Toda la comunidad",
+    colorClass: "director-informe-dest--todos"
   }
 ];
+
+/* Texto "Para: ..." de cada destino, para tarjetas y modal. */
+export function textoDestinatarios(id) {
+  const opcion = OPCIONES_DESTINATARIOS.find((o) => o.id === id);
+  return opcion ? `Para: ${opcion.badge}` : "Comunicado";
+}
 
 function IconSend({ width = "16", height = "16" }) {
   return h(

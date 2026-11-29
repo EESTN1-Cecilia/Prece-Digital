@@ -16,7 +16,7 @@ import { interpretarValor } from "../grades/catalogo.mjs";
 import { ultimaCalificacion, cicloLectivoActual } from "../student-portal/catalogo.mjs";
 import { exigirPeriodoHabilitado, puedeCargar } from "../grades/periodos-carga.service.mjs";
 import boletinOficialRepository from "./boletin-oficial.repository.mjs";
-import { PLANES_BOLETIN } from "../../../Shared/src/planes-boletin.mjs";
+import { PLANES_BOLETIN, claveMateria } from "../../../Shared/src/planes-boletin.mjs";
 
 /* Campo de pantalla -> periodo del backend. Diciembre y febrero son instancias
    del registro anual (cuatrimestre null); febrero es posterior y prevalece. */
@@ -84,7 +84,7 @@ function armar(alumno, anio) {
   };
 }
 
-const normalizarMateria = (nombre) => String(nombre ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const normalizarMateria = (nombre) => claveMateria(nombre);
 
 function materiaCompleta(fila) {
   return Boolean(fila?.informe1 && fila?.informe2);

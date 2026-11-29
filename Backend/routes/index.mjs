@@ -131,6 +131,8 @@ const rutasDeclaradas = [
 
   /* Cursos asignados a preceptores por la Direccion. */
   { method: "GET", path: "/api/v1/preceptores/asignaciones", middlewares: [verifyToken, required(P.USERS_READ)], handler: preceptorAssignmentsController.listar },
+  /* Nombre del preceptor de un curso (?curso=2-3) para el encabezado de las planillas. Solo personal. */
+  { method: "GET", path: "/api/v1/preceptores/del-curso", middlewares: [verifyToken, soloPersonal], handler: preceptorAssignmentsController.preceptorDelCurso },
   { method: "PUT", path: "/api/v1/preceptores/asignaciones", middlewares: [verifyToken, required(P.IDENTITY_MANAGE)], handler: preceptorAssignmentsController.asignar },
   { method: "POST", path: "/api/v1/preceptores/asignaciones/quitar", middlewares: [verifyToken, required(P.IDENTITY_MANAGE)], handler: preceptorAssignmentsController.quitar },
   { method: "GET", path: "/api/v1/preceptores/mis-cursos", middlewares: [verifyToken, required(P.STUDENTS_READ)], handler: preceptorAssignmentsController.misCursos },

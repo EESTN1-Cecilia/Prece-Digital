@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { h } from "../../layouts/site-layout.js";
 import { getFechaActual, BotonCerrarBarra } from "./document-helpers.js";
@@ -12,7 +12,9 @@ import { BoletinOficialService } from "../boletin/boletin-oficial-service.js";
 import { buscarNota, recalcularNota } from "../boletin/boletin-oficial-datos.js";
 import { PeriodosCargaService, bloqueosDe, enumerar } from "../grades/periodos-carga.js";
 import { CustomSelect } from "../../components/common/custom-select.js";
-import { alumnosDelGrupo } from "../../utils/grupo-taller.js";
+import { alumnosDelGrupo, grupoDeCatedra } from "../../utils/grupo-taller.js";
+import { apellidoYNombre } from "../../utils/nombres.js";
+import { pedir } from "../../services/http.js";
 
 // Cursos de referencia por defecto para docentes si no vienen en la sesión
 const ASIGNACIONES_DEFAULT = [
@@ -33,7 +35,9 @@ export function obtenerClavesMateriaBoletin(materiaDocente, anio = 1) {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toUpperCase()
-      .replace(/\s+(I|II|III|IV|V|VI|VII)\b/g, "")
+      .replace(/\s+(I|II|III|IV|V|VI|VII|[1-7])\b/g, "")
+      .replace(/\bCUIDADANA\b/g, "CIUDADANA")
+      .replace(/\bLENGUAJE TECNOLOGICOS\b/g, "LENGUAJES TECNOLOGICOS")
       .replace(/\s+CICLO\s+SUPERIOR\b/g, "")
       .trim();
 
@@ -167,7 +171,7 @@ export function PlanillaCalificacionesModal({
   /* El grupo de taller entra en la clave: un docente puede tener la misma materia
      en dos grupos de la misma division. */
   const claveAsignacion = (a) =>
-    `${a.curso || `${a.anio || 1}°`}-${String(a.division || "1").replace(/\D/g, "") || "1"}-${a.materia || "Matemática"}${a.grupoTaller ? `-${a.grupoTaller}` : ""}`;
+    `${a.curso || `${a.anio || 1}°`}-${String(a.division || "1").replace(/\D/g, "") || "1"}-${a.materia || "Matemática"}${grupoDeCatedra(a.grupoTaller) ? `-${grupoDeCatedra(a.grupoTaller)}` : ""}`;
 
   // Determinar la asignación inicial
   const asignacionDefault = useMemo(() => {
@@ -216,12 +220,27 @@ export function PlanillaCalificacionesModal({
 
   const cursoStr = asignacionActual.curso || `${anioNum}°`;
   const divisionStr = String(asignacionActual.division || "1").replace(/\D/g, "") || "1";
+
+  /* Preceptor a cargo del curso (APELLIDO, Nombre), el que asigno la Direccion. */
+  useEffect(() => {
+    if (!abierto || preceptorEditadoRef.current) return undefined;
+    let vigente = true;
+    pedir(`/api/v1/preceptores/del-curso?curso=${encodeURIComponent(`${anioNum}-${divisionStr}`)}`)
+      .then((preceptor) => {
+        if (!vigente || preceptorEditadoRef.current) return;
+        setNombrePreceptor(preceptor?.apellido || preceptor?.nombre ? apellidoYNombre(preceptor.apellido, preceptor.nombre) : "");
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, anioNum, divisionStr]);
   const materiaStr = tituloMateria
     ? materiaInicial || asignacionActual.materia || "Matemática"
     : asignacionActual.materia || materiaInicial || "Matemática";
   /* Catedra de taller: la planilla es solo del grupo asignado (el que la jefatura
      cargo en el legajo de cada alumno). Con soloAlumnosIds ya viene la lista armada. */
-  const grupoTaller = !soloAlumnosIds && !modoSoloAlumno && asignacionActual.grupoTaller ? String(asignacionActual.grupoTaller).trim() : null;
+  const grupoTaller = !soloAlumnosIds && !modoSoloAlumno ? grupoDeCatedra(asignacionActual.grupoTaller) || null : null;
   // Texto que se muestra y se exporta (p. ej. "Taller · Grupo 1.1"); las notas se guardan con materiaStr
   const materiaMostrada = tituloMateria || (grupoTaller ? `${materiaStr} · Grupo ${grupoTaller}` : materiaStr);
 
@@ -239,20 +258,16 @@ export function PlanillaCalificacionesModal({
   // Nombre del docente a cargo
   const nombreDocente = useMemo(() => {
     if (profesorNombre) return profesorNombre;
+    /* APELLIDO, Nombre como en los documentos oficiales. */
+    if (user?.apellido || user?.nombre) return apellidoYNombre(user.apellido, user.nombre);
     if (user?.nombreCompleto) return user.nombreCompleto;
-    if (user?.nombre || user?.apellido) {
-      return `Prof. ${user.apellido || ""} ${user.nombre || ""}`.trim();
-    }
-    return "Prof. Titular";
+    return "Docente a cargo";
   }, [profesorNombre, user]);
 
   // Nombre del preceptor/a (dinámico si es usuario preceptor o editable)
-  const [nombrePreceptor, setNombrePreceptor] = useState(() => {
-    if (user?.rol === "preceptor" || (Array.isArray(user?.roles) && user.roles.includes("preceptor"))) {
-      return user.nombreCompleto || user.displayName || `${user.apellido || ""} ${user.nombre || ""}`.trim();
-    }
-    return "";
-  });
+  const [nombrePreceptor, setNombrePreceptor] = useState("");
+  /* Si lo escribieron a mano, no se pisa al cambiar de curso. */
+  const preceptorEditadoRef = useRef(false);
 
   // Turno de la división
   const turnoStr = useMemo(() => {
@@ -438,8 +453,60 @@ export function PlanillaCalificacionesModal({
     }
   }, [abierto, cargarEstudiantes]);
 
+  /* Tiempo real: mientras la planilla esta abierta y nadie la esta editando aca, las
+     notas se vuelven a leer del servidor cada 15 segundos (y al volver a la
+     pestaña). Asi el preceptor o la Direccion ven lo que el docente va guardando.
+     Si hay cambios sin guardar en esta pantalla, la actualizacion se pausa para
+     no pisarlos. */
+  const editadoRef = useRef(false);
+  const estudiantesRef = useRef([]);
+  estudiantesRef.current = estudiantes;
+  const [ultimaLectura, setUltimaLectura] = useState(null);
+  const [hayCambiosLocales, setHayCambiosLocales] = useState(false);
+
+  const marcarEditado = (valor) => {
+    editadoRef.current = valor;
+    setHayCambiosLocales(valor);
+  };
+
+  const refrescarNotas = useCallback(async () => {
+    const filas = estudiantesRef.current;
+    if (editadoRef.current || filas.length === 0) return;
+    try {
+      const registros = await BoletinOficialService.obtenerVarios(
+        filas.map((fila) => fila.id),
+        cicloLectivo
+      );
+      if (editadoRef.current) return;
+      setEstudiantes((prev) => prev.map((fila) => (registros[fila.id] ? { ...fila, ...notasDeRegistro(registros[fila.id]) } : fila)));
+      setUltimaLectura(new Date());
+    } catch {
+      /* Sin conexion momentanea: se reintenta en la proxima vuelta. */
+    }
+  }, [cicloLectivo, notasDeRegistro]);
+
+  useEffect(() => {
+    if (!abierto) return undefined;
+    marcarEditado(false);
+    setUltimaLectura(new Date());
+    const intervalo = setInterval(() => {
+      if (document.visibilityState === "visible") refrescarNotas();
+    }, 15000);
+    const alVolver = () => {
+      if (document.visibilityState === "visible") refrescarNotas();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("prece:calificaciones-updated", alVolver);
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("prece:calificaciones-updated", alVolver);
+    };
+  }, [abierto, refrescarNotas]);
+
   // Manejo interactivo de cambio de valores en cada celda
   const handleCellChange = (studentId, field, value) => {
+    marcarEditado(true);
     setEstudiantes((prev) =>
       prev.map((e) => {
         if (e.id === studentId && e.bloqueado) return e;
@@ -555,7 +622,9 @@ export function PlanillaCalificacionesModal({
       );
       window.dispatchEvent(new CustomEvent("prece:boletin-updated"));
 
-      avisar("Calificaciones guardadas: ya las ven el Boletín Oficial y el portal del alumno");
+      marcarEditado(false);
+      setUltimaLectura(new Date());
+      avisar("Datos guardados correctamente. Ya los ven el Boletín Oficial, Preceptoría y el portal del alumno.", 4500);
     } catch (e) {
       console.error("Error al guardar calificaciones:", e);
       avisar(`No se guardaron las calificaciones: ${e?.mensaje ?? "intentá de nuevo."}`, 7000, "error");
@@ -669,7 +738,7 @@ export function PlanillaCalificacionesModal({
                 ariaLabel: "Cambiar curso y materia asignada",
                 options: asignacionesDisponibles.map((asig) => ({
                   value: claveAsignacion(asig),
-                  label: `${asig.curso || `${asig.anio}°`} ${asig.division}° · ${asig.materia || "Materia"}${asig.grupoTaller ? ` · Grupo ${asig.grupoTaller}` : ""}`
+                  label: `${asig.curso || `${asig.anio}°`} ${asig.division}° · ${asig.materia || "Materia"}${grupoDeCatedra(asig.grupoTaller) ? ` · Grupo ${grupoDeCatedra(asig.grupoTaller)}` : ""}`
                 }))
               })
             : h("span", { className: "matriz-toolbar__badge" }, `Curso: ${cursoStr} ${divisionStr}° · ${materiaMostrada}`)
@@ -848,7 +917,10 @@ export function PlanillaCalificacionesModal({
                   },
                   placeholder: "____________________",
                   value: nombrePreceptor,
-                  onChange: (e) => setNombrePreceptor(e.target.value),
+                  onChange: (e) => {
+                    preceptorEditadoRef.current = true;
+                    setNombrePreceptor(e.target.value);
+                  },
                   title: "Nombre del preceptor/a (editable)"
                 })
               )
@@ -922,6 +994,16 @@ export function PlanillaCalificacionesModal({
               h("strong", null, "\"Guardar Calificaciones\""),
               ", las notas se autocompletarán de inmediato en los Boletines Digitales Oficiales de cada estudiante."
             )
+          ),
+
+          // Estado de la actualizacion en tiempo real
+          h(
+            "p",
+            { className: `doc-planilla-envivo${hayCambiosLocales ? " doc-planilla-envivo--pausa" : ""}`, role: "status", "aria-live": "polite" },
+            h("span", { className: "doc-planilla-envivo__punto", "aria-hidden": "true" }),
+            hayCambiosLocales
+              ? "Tenés cambios sin guardar: la actualización automática está en pausa hasta que guardes."
+              : `Notas al día, se actualizan solas cada 15 segundos${ultimaLectura ? ` · última lectura ${ultimaLectura.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}.`
           ),
 
           // Indicador ergonómico de desplazamiento horizontal en pantallas móviles

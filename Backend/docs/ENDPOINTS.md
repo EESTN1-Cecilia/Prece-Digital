@@ -2,7 +2,7 @@
 
 <!-- Archivo generado por `npm run docs:endpoints` desde routes/index.mjs. No editar a mano. -->
 
-Total: 475 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
+Total: 476 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
 
 ## health
 
@@ -111,6 +111,7 @@ Total: 475 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo
 | POST | `/api/v1/preceptores/suplencias` | `identity.manage` |
 | POST | `/api/v1/preceptores/suplencias/:suplenciaId/finalizar` | `identity.manage` |
 | GET | `/api/v1/preceptores/asignaciones` | `users.read` |
+| GET | `/api/v1/preceptores/del-curso` | sesion valida |
 | PUT | `/api/v1/preceptores/asignaciones` | `identity.manage` |
 | POST | `/api/v1/preceptores/asignaciones/quitar` | `identity.manage` |
 | GET | `/api/v1/preceptores/mis-cursos` | `students.read` |

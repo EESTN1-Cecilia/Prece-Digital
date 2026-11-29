@@ -14,7 +14,9 @@ const DESTINOS = {
   preceptores: "Para: Preceptoría",
   ambos: "Para: Alumnos y Preceptores",
   docentes: "Para: Docentes",
-  alumnos: "Para: Alumnos"
+  alumnos: "Para: Alumnos",
+  personal: "Para: Docentes y Preceptores",
+  todos: "Para: Toda la comunidad"
 };
 
 export function tamanoLegible(bytes) {

@@ -3773,3 +3773,5 @@ input[type="date"].form-input:focus {
   .emblema-carga__contorno { animation-duration: 6s; }
 }
 .ui-cargando-pantalla { min-height: 50vh; justify-content: center; }
+.informe-modal__destino--personal { color: #0e7490; background: #ecfeff; }
+.informe-modal__destino--todos { color: #6d28d9; background: #f5f3ff; }

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { h, Cargando, Encabezado, ErrorCarga, EstadoBadge, Icono, Vacio, fechaCorta, useDatos } from "./componentes.js";
 import { obtenerArchivoNovedad, obtenerAsistencias, obtenerBoletin, obtenerNovedades } from "./portal-api.js";
 
-const REFRESCO_NOVEDADES_MS = 60000;
+const REFRESCO_NOVEDADES_MS = 15000;
 
 /* El adjunto viaja como data URL; se baja como Blob porque los navegadores
    (sobre todo en celulares) limitan el tamaño de las data URL en un enlace. */

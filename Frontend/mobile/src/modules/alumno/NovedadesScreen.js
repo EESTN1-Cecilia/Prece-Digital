@@ -12,7 +12,7 @@ import { AREAS, armarActividad, construirPublicaciones, paginar } from "../../ut
 import { Icono } from "./iconos.js";
 import { Aviso, Boton, Cargando, Chips, Encabezado, ErrorCarga, Insignia, Nota, Pantalla, Tarjeta, Vacio, h, useDatos } from "./componentes.js";
 
-const REFRESCO_MS = 60000;
+const REFRESCO_MS = 15000;
 
 function Aviso_({ publicacion, onCerrar }) {
   const [descargando, setDescargando] = useState(false);
@@ -32,13 +32,15 @@ function Aviso_({ publicacion, onCerrar }) {
 
   return h(
     Modal,
-    { visible: Boolean(publicacion), animationType: "slide", onRequestClose: onCerrar, transparent: true },
+    { visible: Boolean(publicacion), animationType: "fade", onRequestClose: onCerrar, transparent: true, statusBarTranslucent: true },
     h(
       View,
       { style: estilos.fondoModal },
+      /* Tocar fuera del comunicado lo cierra. */
+      h(Pressable, { style: StyleSheet.absoluteFill, onPress: onCerrar, accessibilityRole: "button", accessibilityLabel: "Cerrar comunicado" }),
       h(
         View,
-        { style: estilos.modal },
+        { style: estilos.modal, accessibilityViewIsModal: true },
         publicacion
           ? [
               h(
@@ -70,10 +72,11 @@ function Aviso_({ publicacion, onCerrar }) {
   );
 }
 
-function Cartelera({ area }) {
+function Cartelera({ area, onAbierta }) {
   const [informes, setInformes] = useState([]);
   const [pagina, setPagina] = useState(0);
   const [abierta, setAbierta] = useState(null);
+  useEffect(() => onAbierta?.(Boolean(abierta)), [abierta, onAbierta]);
 
   const cargar = useCallback(() => {
     obtenerNovedades().then(
@@ -173,12 +176,18 @@ function Actividad({ irA }) {
 export default function NovedadesScreen({ irA }) {
   const [version, setVersion] = useState(0);
   const [area, setArea] = useState("");
+  /* Con un comunicado abierto, la pantalla de atras se difumina (Android 12 o
+     superior; en versiones anteriores queda oscurecida por el fondo del modal). */
+  const [difuminar, setDifuminar] = useState(false);
 
   return h(
+    View,
+    { style: [{ flex: 1 }, difuminar && estilos.difuminado] },
+    h(
     Pantalla,
     { refrescando: false, onRefrescar: () => setVersion((v) => v + 1) },
     h(Encabezado, { titulo: "Comunicados institucionales", descripcion: "Información de Dirección, Jefatura de Área y Preceptoría para estudiantes y familias." }),
-    h(Cartelera, { key: `c${version}`, area }),
+    h(Cartelera, { key: `c${version}`, area, onAbierta: setDifuminar }),
     h(
       Tarjeta,
       { acento: false },
@@ -190,6 +199,7 @@ export default function NovedadesScreen({ irA }) {
       h(Pressable, { onPress: () => irA("asistencias"), accessibilityRole: "link", style: [estilos.linkFila, { borderBottomWidth: 0 }] }, h(Text, { style: estilos.link }, "Mis Asistencias"))
     ),
     h(Actividad, { key: `a${version}`, irA })
+    )
   );
 }
 
@@ -217,8 +227,25 @@ const estilos = StyleSheet.create({
   adjuntoTexto: { fontSize: 12, color: PORTAL.subtitulo },
   paginas: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: "#e3dfdf" },
   paginaTexto: { textAlign: "center", fontSize: 13.5, color: "#404040" },
-  fondoModal: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" },
-  modal: { maxHeight: "85%", backgroundColor: PORTAL.blanco, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, gap: 10 },
+  /* Modal centrado sobre un fondo oscuro; la pantalla de atras se difumina. */
+  fondoModal: { flex: 1, justifyContent: "center", alignItems: "center", padding: 18, backgroundColor: "rgba(15,23,42,0.5)" },
+  modal: {
+    width: "100%",
+    maxWidth: 560,
+    maxHeight: "82%",
+    backgroundColor: PORTAL.blanco,
+    borderRadius: 18,
+    borderLeftWidth: 4,
+    borderLeftColor: PORTAL.bordo2,
+    padding: 18,
+    gap: 10,
+    shadowColor: "#0f172a",
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 12
+  },
+  difuminado: { filter: [{ blur: 8 }] },
   modalCabecera: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   modalMeta: { flex: 1, fontSize: 12, fontWeight: "700", color: PORTAL.bordo2 },
   modalTitulo: { fontSize: 20, fontWeight: "800", color: PORTAL.titulo },

@@ -1,4 +1,5 @@
 import { errorDeValidacion, noEncontrado, conflicto, sinPermisos } from "../../utils/api-error.mjs";
+import { claveMateria } from "../../../Shared/src/planes-boletin.mjs";
 import studentRepository from "../students/students.repository.mjs";
 import academicRepository from "../academic/academic.repository.mjs";
 import teachersRepository from "../teachers/teachers.repository.mjs";
@@ -412,15 +413,9 @@ function alcanceDeAlumno(alumno) {
 
 /* ---------------- Autorizacion docente ----------------------------------- */
 
+/* Misma clave que el resto del sistema (Shared/src/planes-boletin.mjs). */
 function normalizarRaizMateria(nombre) {
-  return String(nombre ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase()
-    .replace(/\b(CICLO SUPERIOR|I|II|III|IV|V|VI|VII)\b/g, "")
-    .replace(/\bMATEMATICAS\b/g, "MATEMATICA")
-    .replace(/[^A-Z0-9]+/g, " ")
-    .trim();
+  return claveMateria(nombre);
 }
 
 /* Un usuario con rol docente queda acotado a sus propias asignaciones

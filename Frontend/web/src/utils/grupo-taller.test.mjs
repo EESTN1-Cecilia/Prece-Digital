@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { alumnosDelGrupo, normalizarGrupo } from "./grupo-taller.js";
+import { alumnosDelGrupo, grupoDeCatedra, normalizarGrupo } from "./grupo-taller.js";
 
 const alumnos = [
   { id: "a", grupoTaller: "4.5" },
@@ -23,4 +23,12 @@ test("una catedra de taller solo lista a los alumnos de su grupo", () => {
 test("una materia sin grupo de taller lista toda la division", () => {
   assert.equal(alumnosDelGrupo(alumnos, null).length, 4);
   assert.equal(alumnosDelGrupo(alumnos, "").length, 4);
+});
+
+test('"-" y similares significan sin grupo: la planilla lista toda la division', () => {
+  for (const valor of ["-", "—", " - ", "Sin grupo", "ninguno"]) {
+    assert.equal(grupoDeCatedra(valor), "", valor);
+    assert.equal(alumnosDelGrupo(alumnos, valor).length, 4, valor);
+  }
+  assert.equal(grupoDeCatedra(" 4.5 "), "4.5");
 });

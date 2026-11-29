@@ -18,6 +18,7 @@
    datos. No hay datos de demostracion: los errores del backend llegan a la vista. */
 
 import { ErrorApi, guardarCredenciales, leerRefreshToken, leerToken, limpiarCredenciales, pedir } from "./http.js";
+import { errorCorreoPersonal } from "../utils/correo-personal.js";
 import { actions as ACCIONES_DOMINIO, roles as ROLES_DOMINIO } from "../../../../Shared/src/domain.mjs";
 
 export { ErrorApi };
@@ -155,7 +156,7 @@ export function paginar(usuarios, pagina = 1, porPagina = 10) {
 
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export function validarUsuario(datos = {}, { esAlta = false } = {}) {
+export function validarUsuario(datos = {}, { esAlta = false, emailActual = "" } = {}) {
   const errores = {};
   const texto = (valor) => String(valor ?? "").trim();
 
@@ -166,6 +167,8 @@ export function validarUsuario(datos = {}, { esAlta = false } = {}) {
     errores.email = "Ingresa el correo institucional.";
   } else if (!CORREO.test(texto(datos.email))) {
     errores.email = "El correo no tiene un formato valido.";
+  } else if (errorCorreoPersonal(datos.email, emailActual)) {
+    errores.email = errorCorreoPersonal(datos.email, emailActual);
   }
 
   if (!texto(datos.dni)) {

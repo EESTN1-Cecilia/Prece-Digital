@@ -1828,3 +1828,14 @@ body.asistencias-imprimiendo .firma-subtext {
     margin-top: 0;
   }
 }
+
+/* Secretaria: planilla en modo consulta */
+.asistencias-solo-lectura {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 13px;
+}

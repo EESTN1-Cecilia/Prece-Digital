@@ -22,8 +22,10 @@ const quitarAcentos = (texto) => String(texto ?? "").normalize("NFD").replace(/[
 const normalizar = (texto) => quitarAcentos(texto).toUpperCase().replace(/\s+/g, " ").trim();
 const normalizarClaveMateria = (texto) =>
   normalizar(texto)
-    .replace(/\b(CICLO SUPERIOR|I|II|III|IV|V|VI|VII)\b/g, "")
+    .replace(/\b(CICLO SUPERIOR|I|II|III|IV|V|VI|VII|[1-7])\b/g, "")
     .replace(/\bMATEMATICAS\b/g, "MATEMATICA")
+    .replace(/\bCUIDADANA\b/g, "CIUDADANA")
+    .replace(/\bLENGUAJE TECNOLOGICOS\b/g, "LENGUAJES TECNOLOGICOS")
     .replace(/\bED\.?\s*FISICA\b/g, "EDUCACION FISICA")
     .replace(/\bCIENCIAS SOCIALES\b/g, "CONSTRUCCION DE CIUDADANIA")
     .replace(/\bLENGUA Y LITERATURA\b|\bLENGUA\b/g, "PRACTICAS DEL LENGUAJE")

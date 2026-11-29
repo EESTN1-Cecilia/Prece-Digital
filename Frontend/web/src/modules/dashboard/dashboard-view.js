@@ -13,7 +13,7 @@ import { PlanillaCalificacionesModal, obtenerClavesMateriaBoletin } from "../doc
 import { BoletinOficialModal } from "../students/components/boletin-oficial-modal.js";
 import { imprimirBoletinesDeAlumnos, descargarBoletinesDeAlumnos } from "../boletin/boletin-oficial-pdf.js";
 import { estadoBoletinAlumno, estadoCalificacionMateria, useResumenCursos, ESTADOS_CALIFICACION } from "../boletin/use-resumen-cursos.js";
-import { alumnosDelGrupo } from "../../utils/grupo-taller.js";
+import { alumnosDelGrupo, grupoDeCatedra } from "../../utils/grupo-taller.js";
 import { AlumnoMatrizModal } from "../students/alumno-matriz-wiew.js";
 
 // Helper SVG Icons
@@ -582,7 +582,7 @@ export default function DashboardView() {
                         h(
                           "span",
                           { className: `preceptoria-informe-dest-pill ${esAmbos ? "preceptoria-informe-dest-pill--ambos" : ""}` },
-                          esAmbos ? "Para: Alumnos y Preceptores" : "Para: Preceptoría"
+                          ({ ambos: "Para: Alumnos y Preceptores", personal: "Para: Docentes y Preceptores", todos: "Para: Toda la comunidad" })[inf.destinatarios] || "Para: Preceptoría"
                         ),
                         fechaFormateada ? h("span", { className: "preceptoria-informe-date" }, `Fecha: ${fechaFormateada}`) : null
                       ),
@@ -1103,7 +1103,7 @@ export default function DashboardView() {
                       const cursoBadge = `${anioNum}° ${divNum}`;
 
                       // Estado de la materia: asentada (todos completos), pendiente o sin registro
-                      const grupo = asig.grupoTaller ? String(asig.grupoTaller).trim() : "";
+                      const grupo = grupoDeCatedra(asig.grupoTaller);
                       const idsGrupo = grupo
                         ? alumnosDelGrupo(
                             alumnos.filter((alu) => String(alu.curso ?? "").replace(/\D/g, "") === anioNum && String(alu.division ?? "").replace(/\D/g, "") === divNum),
@@ -1617,7 +1617,7 @@ export default function DashboardView() {
               division: String(planillaModal.asignacion.numDivision || planillaModal.asignacion.division || "1").replace(/\D/g, "") || "1",
               materia: planillaModal.asignacion.materia || "Matemática",
               turno: planillaModal.asignacion.turno || "Mañana",
-              ...(planillaModal.asignacion.grupoTaller ? { grupoTaller: planillaModal.asignacion.grupoTaller } : {})
+              ...(grupoDeCatedra(planillaModal.asignacion.grupoTaller) ? { grupoTaller: grupoDeCatedra(planillaModal.asignacion.grupoTaller) } : {})
             }
           ],
           esDocente: false

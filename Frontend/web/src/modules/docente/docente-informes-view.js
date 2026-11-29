@@ -116,7 +116,7 @@ export default function DocenteInformesView() {
             h("button", { type: "button", onClick: cargar }, "Reintentar")
           )
           : informes.length === 0
-            ? h("div", { className: "director-informes-empty" }, h("p", null, "Dirección todavía no te envió informes."))
+            ? h("div", { className: "director-informes-empty" }, h("p", null, "Dirección todavía no envió informes a docentes. Acá aparecen los dirigidos a Docentes, a Docentes y Preceptores o a toda la comunidad."))
             : h(
               "div",
               { className: "director-informes-items" },

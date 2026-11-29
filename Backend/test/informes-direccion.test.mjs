@@ -87,7 +87,7 @@ test("las listas no exponen el contenido del adjunto y el alumno lo baja solo si
 
 test("crear un informe valida texto, destinatarios, fecha y adjunto", () => {
   assert.throws(() => service.crearInforme({ texto: "   " }), { code: "VALIDATION_ERROR" });
-  assert.throws(() => service.crearInforme({ texto: "hola", destinatarios: "todos" }), { code: "VALIDATION_ERROR" });
+  assert.throws(() => service.crearInforme({ texto: "hola", destinatarios: "nadie" }), { code: "VALIDATION_ERROR" });
   assert.throws(() => service.crearInforme({ texto: "hola", fecha: "ayer" }), { code: "VALIDATION_ERROR" });
   assert.throws(() => service.crearInforme({ texto: "x".repeat(service.MAX_TEXTO + 1) }), { code: "VALIDATION_ERROR" });
   assert.throws(

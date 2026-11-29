@@ -6912,3 +6912,7 @@
   .asignaciones-agregar__campos { grid-template-columns: 1fr; }
   .asignaciones-agregar__acciones .btn-director-primary { width: 100%; min-height: 44px; }
 }
+
+/* Destinatarios nuevos de los informes */
+.director-informe-badge--personal { background: #ecfeff; color: #0e7490; }
+.director-informe-badge--todos { background: #f5f3ff; color: #6d28d9; }

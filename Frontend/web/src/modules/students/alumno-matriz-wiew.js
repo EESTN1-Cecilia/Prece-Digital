@@ -2,6 +2,9 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { h, IconoFigma } from "../../layouts/site-layout.js";
 import { StudentsService } from "./students-service.js";
+import { BoletinOficialService } from "../boletin/boletin-oficial-service.js";
+import { anioDelAlumno, cicloDeAnio } from "../boletin/boletin-oficial-datos.js";
+import { CLAVES_ANIO, filasDelAnio } from "./libro-matriz-datos.js";
 
 // Planes de estudio según Resoluciones Provinciales PBA (Res. 302/12, 284/12 y 3828/09)
 export const MATERIAS_COMUNES = {
@@ -450,6 +453,9 @@ export function AlumnoMatrizModal({
   const [alumnosList, setAlumnosList] = useState(alumnoInicial ? [alumnoInicial, ...SAMPLE_ALUMNOS] : SAMPLE_ALUMNOS);
   const [alumnoSeleccionadoId, setAlumnoSeleccionadoId] = useState(alumnoInicial?.id || "");
   const [busquedaAlumno, setBusquedaAlumno] = useState("");
+  const [filtroAnio, setFiltroAnio] = useState("");
+  const [filtroDivision, setFiltroDivision] = useState("");
+  const [cargandoNotas, setCargandoNotas] = useState(false);
   const [orientacion, setOrientacion] = useState("programacion"); // 'programacion' | 'informatica'
   const [modoEdicion, setModoEdicion] = useState(false);
   const [matrizBackup, setMatrizBackup] = useState(null); // Para cancelar edición
@@ -485,15 +491,16 @@ export function AlumnoMatrizModal({
   }, [abierto]);
 
   // Datos del Encabezado y Certificado
+  /* Datos del alumno: salen de su legajo al elegirlo (nada inventado). */
   const [datosEstudiante, setDatosEstudiante] = useState({
-    apellido: "GONZÁLEZ",
-    nombre: "LUCAS AGUSTÍN",
-    lugarNacimiento: "EZEIZA (ARGENTINA)",
-    fechaNacimiento: "15 DE OCTUBRE DE 2005",
-    dni: "46.123.456",
+    apellido: "",
+    nombre: "",
+    lugarNacimiento: "",
+    fechaNacimiento: "",
+    dni: "",
     numeroCertificado: "06-00095487-2025",
-    libroMatriz: "77",
-    folio: "5",
+    libroMatriz: "",
+    folio: "",
     fechaEgreso: "20 de DICIEMBRE del año 2024",
     fechaEmision: "25 del mes de MARZO del año 2025",
     localidad: "MONTE GRANDE",
@@ -525,7 +532,7 @@ export function AlumnoMatrizModal({
       return;
     }
 
-    StudentsService.getAlumnos({ limit: 100 })
+    StudentsService.getTodosLosAlumnos({ estado: "activo", sortBy: "apellido", sortOrder: "asc" })
       .then((res) => {
         let list = res?.data && res.data.length > 0 ? res.data : SAMPLE_ALUMNOS;
         if (alumnoInicial) {
@@ -554,74 +561,77 @@ export function AlumnoMatrizModal({
     }
   }, [alumnoInicial]);
 
-  // Inicializar o sincronizar datos de la matriz según orientación
-  useEffect(() => {
-    const infoOrientacion = MATERIAS_ORIENTACION[orientacion] || MATERIAS_ORIENTACION.programacion;
-    const anioActual = new Date().getFullYear();
-    const anio7 = anioActual - 1;
+  /* Matriz con las notas reales del alumno. Cada año de estudio se busca en su
+     ciclo lectivo (el actual para el año que cursa, los anteriores para los
+     años previos). Lo que no curso todavia o no tiene aprobado queda en blanco. */
+  const alumnoActual = useMemo(
+    () => alumnosList.find((a) => String(a.id) === String(alumnoSeleccionadoId)) || (alumnoInicial && String(alumnoInicial.id) === String(alumnoSeleccionadoId) ? alumnoInicial : null),
+    [alumnosList, alumnoSeleccionadoId, alumnoInicial]
+  );
 
-    setMatriz({
-      primero: [
-        { materia: "CIENCIAS NATURALES", calificacion: "7.66", calificacionTexto: "7.66 (SIETE CON 66/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "CIENCIAS SOCIALES", calificacion: "9.00", calificacionTexto: "9.00 (NUEVE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "EDUCACIÓN ARTÍSTICA", calificacion: "10.00", calificacionTexto: "10.00 (DIEZ)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "EDUCACIÓN FÍSICA", calificacion: "9.00", calificacionTexto: "9.00 (NUEVE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "INGLÉS", calificacion: "8.66", calificacionTexto: "8.66 (OCHO CON 66/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "MATEMÁTICA", calificacion: "8.66", calificacionTexto: "8.66 (OCHO CON 66/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "PRÁCTICAS DEL LENGUAJE", calificacion: "8.00", calificacionTexto: "8.00 (OCHO)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "CONSTRUCCIÓN CIUDADANA", calificacion: "8.33", calificacionTexto: "8.33 (OCHO CON 33/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "TALLER", calificacion: "8.00", calificacionTexto: "8.00 (OCHO)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 6), establecimiento: "ESTE ESTABLECIMIENTO" }
-      ],
-      segundo: [
-        { materia: "BIOLOGÍA", calificacion: "8.33", calificacionTexto: "8.33 (OCHO CON 33/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "CONSTRUCCIÓN DE CIUDADANÍA", calificacion: "8.33", calificacionTexto: "8.33 (OCHO CON 33/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "EDUCACIÓN ARTÍSTICA", calificacion: "8.00", calificacionTexto: "8.00 (OCHO)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "EDUCACIÓN FÍSICA", calificacion: "8.33", calificacionTexto: "8.33 (OCHO CON 33/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "FÍSICO QUÍMICA", calificacion: "7.33", calificacionTexto: "7.33 (SIETE CON 33/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "GEOGRAFÍA", calificacion: "8.00", calificacionTexto: "8.00 (OCHO)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "HISTORIA", calificacion: "8.33", calificacionTexto: "8.33 (OCHO CON 33/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "INGLÉS", calificacion: "8.33", calificacionTexto: "8.33 (OCHO CON 33/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "MATEMÁTICA", calificacion: "9.66", calificacionTexto: "9.66 (NUEVE CON 66/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "PRÁCTICAS DEL LENGUAJE", calificacion: "9.33", calificacionTexto: "9.33 (NUEVE CON 33/100)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "TALLER", calificacion: "10.00", calificacionTexto: "10.00 (DIEZ)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 5), establecimiento: "ESTE ESTABLECIMIENTO" }
-      ],
-      tercero: [
-        { materia: "BIOLOGÍA", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "CONSTRUCCIÓN DE CIUDADANÍA", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "EDUCACIÓN ARTÍSTICA", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "EDUCACIÓN FÍSICA", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "FÍSICO QUÍMICA", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "GEOGRAFÍA", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "HISTORIA", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "INGLÉS", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "MATEMÁTICA", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "PRÁCTICAS DEL LENGUAJE", calificacion: "7.00", calificacionTexto: "7.00 (SIETE)", condicion: "REGULAR", mes: "DIC", anio: String(anio7 - 4), establecimiento: "ESTE ESTABLECIMIENTO" },
-        { materia: "TALLER", calificacion: "4.00", calificacionTexto: "4.00 (CUATRO)", condicion: "REGULAR", mes: "OCT", anio: String(anio7), establecimiento: "ESTE ESTABLECIMIENTO" }
-      ],
-      cuarto: generarFilasPorDefecto(infoOrientacion.cuarto, anio7 - 3),
-      quinto: generarFilasPorDefecto(infoOrientacion.quinto, anio7 - 2),
-      sexto: generarFilasPorDefecto(infoOrientacion.sexto, anio7 - 1),
-      septimo: generarFilasPorDefecto(infoOrientacion.septimo, anio7)
-    });
-  }, [orientacion]);
+  useEffect(() => {
+    const info = MATERIAS_ORIENTACION[orientacion] || MATERIAS_ORIENTACION.programacion;
+    const listas = {
+      primero: MATERIAS_COMUNES.primero,
+      segundo: MATERIAS_COMUNES.segundo,
+      tercero: MATERIAS_COMUNES.tercero,
+      cuarto: info.cuarto,
+      quinto: info.quinto,
+      sexto: info.sexto,
+      septimo: info.septimo
+    };
+    const armar = (registros) =>
+      Object.fromEntries(
+        CLAVES_ANIO.map((clave, indice) => {
+          const anioEstudio = indice + 1;
+          const registro = registros?.[anioEstudio] ?? null;
+          const ciclo = alumnoActual ? cicloDeAnio(anioEstudio, alumnoActual) : new Date().getFullYear();
+          return [clave, filasDelAnio(listas[clave] || [], anioEstudio, registro, ciclo, convertirNotaALetras)];
+        })
+      );
+
+    setMatriz(armar(null));
+    if (!alumnoActual?.id) return undefined;
+
+    let vigente = true;
+    const cursando = anioDelAlumno(alumnoActual);
+    setCargandoNotas(true);
+    Promise.all(
+      Array.from({ length: cursando }, (_, i) =>
+        BoletinOficialService.obtener(alumnoActual, i + 1).then(
+          (registro) => [i + 1, registro],
+          () => [i + 1, null]
+        )
+      )
+    )
+      .then((pares) => {
+        if (vigente) setMatriz(armar(Object.fromEntries(pares)));
+      })
+      .finally(() => {
+        if (vigente) setCargandoNotas(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [orientacion, alumnoActual]);
 
   // Formateadores seguros para datos de estudiante
   const formatearLugar = (lugar) => {
-    if (!lugar) return "EZEIZA (ARGENTINA)";
+    if (!lugar) return "";
     if (typeof lugar === "object") {
       const loc = (lugar.localidad || "").trim();
       const prov = (lugar.provincia || "").trim();
       const pais = (lugar.pais || "").trim();
       const partes = [loc, prov].filter(Boolean).join(", ");
-      return pais ? `${partes ? `${partes} ` : ""}(${pais})`.toUpperCase() : (partes || "EZEIZA (ARGENTINA)").toUpperCase();
+      return pais ? `${partes ? `${partes} ` : ""}(${pais})`.toUpperCase() : partes.toUpperCase();
     }
     return String(lugar).toUpperCase();
   };
 
   const formatearFecha = (fecha) => {
-    if (!fecha) return "15 DE OCTUBRE DE 2005";
+    if (!fecha) return "";
     if (typeof fecha === "object") {
-      return String(fecha.formatted || fecha.fecha || "15 DE OCTUBRE DE 2005").toUpperCase();
+      return String(fecha.formatted || fecha.fecha || "").toUpperCase();
     }
     if (typeof fecha === "string" && fecha.includes("-")) {
       const partes = fecha.split("-");
@@ -662,8 +672,8 @@ export function AlumnoMatrizModal({
         dni: typeof alumno.dni === "object" ? String(alumno.dni.numero || alumno.dni.dni || "") : String(alumno.dni || ""),
         lugarNacimiento: formatearLugar(alumno.lugarNacimiento),
         fechaNacimiento: formatearFecha(alumno.fechaNacimiento),
-        libroMatriz: String(alumno.libroMatriz || Math.floor(Math.random() * 50) + 50),
-        folio: String(alumno.folio || Math.floor(Math.random() * 30) + 1)
+        libroMatriz: String(alumno.libroMatriz || alumno.libro || ""),
+        folio: String(alumno.folio || "")
       }));
     }
   };
@@ -741,15 +751,27 @@ export function AlumnoMatrizModal({
 
   // Filtrado de alumnos para el dropdown con buscador
   const alumnosFiltrados = useMemo(() => {
-    if (!busquedaAlumno.trim()) return alumnosList;
+    const digitos = (valor) => String(valor ?? "").replace(/\D/g, "");
+    const porCurso = alumnosList.filter(
+      (a) => (!filtroAnio || digitos(a.curso) === filtroAnio) && (!filtroDivision || digitos(a.division) === filtroDivision)
+    );
+    if (!busquedaAlumno.trim()) return porCurso;
     const q = busquedaAlumno.toLowerCase().trim();
-    return alumnosList.filter(
+    return porCurso.filter(
       (a) =>
         (a.apellido && a.apellido.toLowerCase().includes(q)) ||
         (a.nombre && a.nombre.toLowerCase().includes(q)) ||
         (a.dni && String(a.dni).includes(q))
     );
-  }, [alumnosList, busquedaAlumno]);
+  }, [alumnosList, busquedaAlumno, filtroAnio, filtroDivision]);
+
+  /* Filtros de curso y division para encontrar al alumno mas rapido. */
+  const opcionesFiltroAnio = [{ value: "", label: "Todos" }, ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: `${n}° Año` }))];
+  const opcionesFiltroDivision = useMemo(() => {
+    const digitos = (valor) => String(valor ?? "").replace(/\D/g, "");
+    const divisiones = [...new Set(alumnosList.filter((a) => !filtroAnio || digitos(a.curso) === filtroAnio).map((a) => digitos(a.division)).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+    return [{ value: "", label: "Todas" }, ...divisiones.map((d) => ({ value: d, label: `${d}° División` }))];
+  }, [alumnosList, filtroAnio]);
 
   const opcionesAlumnos = useMemo(() => {
     return alumnosFiltrados.map((a) => ({
@@ -847,7 +869,7 @@ export function AlumnoMatrizModal({
           h(
             "span",
             { className: "matriz-toolbar__badge" },
-            `Orientación: ${infoOrientacionActiva.nombreTitulo}`
+            `Orientación: ${infoOrientacionActiva.nombreTitulo}${cargandoNotas ? " · Cargando notas..." : ""}`
           )
         ),
         h(
@@ -871,6 +893,30 @@ export function AlumnoMatrizModal({
                   h("span", { className: "custom-dark-dropdown__btn-text", style: { maxWidth: "340px" } }, textoAlumnoFijo)
                 )
               )
+            : null,
+          permitirSeleccionarAlumno
+            ? h(DarkCustomDropdown, {
+                label: "Curso",
+                value: filtroAnio,
+                opciones: opcionesFiltroAnio,
+                onSelect: (valor) => {
+                  setFiltroAnio(valor);
+                  setFiltroDivision("");
+                },
+                placeholder: "Todos"
+              })
+            : null,
+          permitirSeleccionarAlumno
+            ? h(DarkCustomDropdown, {
+                label: "División",
+                value: filtroDivision,
+                opciones: opcionesFiltroDivision,
+                onSelect: setFiltroDivision,
+                placeholder: "Todas"
+              })
+            : null,
+          !permitirSeleccionarAlumno
+            ? null
             : h(DarkCustomDropdown, {
                 label: "Alumno",
                 value: alumnoSeleccionadoId,
@@ -1083,9 +1129,9 @@ export function AlumnoMatrizModal({
               ", certifica que ",
               h("span", { className: "matriz-highlight-field" }, `${datosEstudiante.apellido} ${datosEstudiante.nombre}`),
               ", con lugar de nacimiento en ",
-              h("strong", null, datosEstudiante.lugarNacimiento),
+              h("strong", null, datosEstudiante.lugarNacimiento || "____________"),
               ", el ",
-              h("strong", null, datosEstudiante.fechaNacimiento),
+              h("strong", null, datosEstudiante.fechaNacimiento || "____________"),
               ", Tipo de Documento DNI Nº ",
               h("span", { className: "matriz-highlight-field" }, datosEstudiante.dni),
               ", aprobó los espacios curriculares que con sus respectivas calificaciones a continuación se expresan:"
@@ -1309,7 +1355,7 @@ export function AlumnoMatrizModal({
               h(
                 "p",
                 null,
-                h("strong", null, `Libro Matriz Nº ${datosEstudiante.libroMatriz} Folio Nº ${datosEstudiante.folio}`)
+                h("strong", null, `Libro Matriz Nº ${datosEstudiante.libroMatriz || "____"} Folio Nº ${datosEstudiante.folio || "____"}`)
               ),
               h(
                 "p",
