@@ -19,7 +19,7 @@ const PAPEL_OFICIO = 14; // "Folio" 8,5 x 13 in = 21,6 x 33 cm
 const HOJA = "Planilla";
 
 /* Columnas del Excel: las del PDF + DNI (util para editar y cruzar datos). */
-const ANCHO_COL = { num: 9, alumno: 46, dni: 12, parc1: 14, val1: 10, calif1: 9, inas1: 7, parc2: 14, val2: 10, calif2: 9, inas2: 7, dic: 11, feb: 11, final: 12 };
+const ANCHO_COL = { num: 9, alumno: 44, dni: 12, parc1: 16, val1: 10, inas1: 7, calif1: 10, parc2: 16, val2: 10, inas2: 7, calif2: 10, int1: 12, dic: 11, feb: 11, final: 12 };
 const COLS = [COLUMNAS[0], COLUMNAS[1], { id: "dni", titulo: "DNI" }, ...COLUMNAS.slice(2)];
 const NC = COLS.length;
 const idx = (id) => COLS.findIndex((c) => c.id === id) + 1; // base 1

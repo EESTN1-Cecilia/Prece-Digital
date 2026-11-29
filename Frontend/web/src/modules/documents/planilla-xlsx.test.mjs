@@ -19,7 +19,7 @@ test("xlsx valido: zip, hoja, Oficio vertical, filas de titulo y filtro", () => 
   for (const parte of ["xl/workbook.xml", "xl/styles.xml", "xl/worksheets/sheet1.xml"]) assert.ok(t.includes(parte), parte);
   assert.match(t, /paperSize="14" orientation="portrait" fitToWidth="1" fitToHeight="1"/);
   assert.match(t, /Print_Titles[^<]*>Planilla!\$11:\$12/);
-  assert.match(t, /<autoFilter ref="A12:N15"\/>/);
+  assert.match(t, /<autoFilter ref="A12:O15"\/>/);
   assert.match(t, /<pane ySplit="12"/);
   assert.match(t, /PLANILLA OFICIAL DE CALIFICACIONES 2026/);
   assert.doesNotMatch(t, /<f>/); // sin formulas
@@ -27,6 +27,6 @@ test("xlsx valido: zip, hoja, Oficio vertical, filas de titulo y filtro", () => 
 
 test("notas e inasistencias se guardan como numeros", () => {
   const t = texto(generarPlanillaXlsx({ ...base, estudiantes: alumnos(1) }));
-  assert.match(t, /<c r="F13" s="\d+"><v>8<\/v><\/c>/); // calificacion 1C
-  assert.match(t, /<c r="G13" s="\d+"><v>2<\/v><\/c>/); // inasistencias 1C
+  assert.match(t, /<c r="F13" s="\d+"><v>2<\/v><\/c>/); // inasistencias 1C (van antes de la nota)
+  assert.match(t, /<c r="G13" s="\d+"><v>8<\/v><\/c>/); // calificacion 1C
 });

@@ -15,12 +15,13 @@ export const COLUMNAS = [
   { id: "alumno", titulo: "APELLIDO Y NOMBRE" },
   { id: "parc1", titulo: "Parciales", grupo: "c1" },
   { id: "val1", titulo: "Val. prel.", grupo: "c1" },
-  { id: "calif1", titulo: "Calif.", grupo: "c1", nota: true },
   { id: "inas1", titulo: "Inas.", grupo: "c1" },
+  { id: "calif1", titulo: "1.º Cuatr.", grupo: "c1", nota: true },
   { id: "parc2", titulo: "Parciales", grupo: "c2" },
   { id: "val2", titulo: "Val. prel.", grupo: "c2" },
-  { id: "calif2", titulo: "Calif.", grupo: "c2", nota: true },
   { id: "inas2", titulo: "Inas.", grupo: "c2" },
+  { id: "calif2", titulo: "2.º Cuatr.", grupo: "c2", nota: true },
+  { id: "int1", titulo: "Int. 1.º C", grupo: "int", nota: true },
   { id: "dic", titulo: "Diciembre", grupo: "int" },
   { id: "feb", titulo: "Febrero", grupo: "int" },
   { id: "final", titulo: "CALIF. FINAL", nota: true }
@@ -31,6 +32,17 @@ export const GRUPOS = [
   { id: "c2", titulo: "2.º CUATRIMESTRE" },
   { id: "int", titulo: "INTENSIFICACIÓN" }
 ];
+
+/* Promedio de los parciales cargados (vacio si no hay ninguno). */
+export function promedioParciales(...notas) {
+  const valores = notas.map(aNumeroParcial).filter((n) => n !== null);
+  if (!valores.length) return "";
+  return String(Number((valores.reduce((a, b) => a + b, 0) / valores.length).toFixed(1)));
+}
+function aNumeroParcial(v) {
+  const n = parseFloat(String(v ?? "").replace(",", "."));
+  return Number.isNaN(n) ? null : n;
+}
 
 export const FIRMAS = ["Firma del/de la profesor/a", "Firma del/de la preceptor/a", "Sello y firma de Dirección"];
 
@@ -86,7 +98,8 @@ export function valorNota(v) {
   return /^\d+([.,]\d+)?$/.test(s) ? Number(s.replace(",", ".")) : s;
 }
 
-const parciales = (a, b) => [a, b].map((v) => String(v ?? "").trim()).filter(Boolean).join(" - ") || "-";
+/* Hasta 3 parciales por cuatrimestre: 1ro p1, p2, p5; 2do p3, p4, p6. */
+const parciales = (...notas) => notas.map((v) => String(v ?? "").trim()).filter(Boolean).join(" - ") || "-";
 const entero = (v) => Number(v) || 0;
 
 /* Valores de una fila, en el orden de COLUMNAS. */
@@ -94,8 +107,8 @@ export function valoresFila(e) {
   return [
     e.num,
     `${e.apellido}${e.nombre ? `, ${e.nombre}` : ""}`,
-    parciales(e.p1, e.p2), valorNota(e.v1), valorNota(e.c1), entero(e.f1),
-    parciales(e.p3, e.p4), valorNota(e.v2), valorNota(e.c2), entero(e.f2),
-    valorNota(e.dic), valorNota(e.feb), valorNota(e.final)
+    parciales(e.p1, e.p2, e.p5), valorNota(e.v1), entero(e.f1), valorNota(e.c1),
+    parciales(e.p3, e.p4, e.p6), valorNota(e.v2), entero(e.f2), valorNota(e.c2),
+    valorNota(e.i1), valorNota(e.dic), valorNota(e.feb), valorNota(e.final)
   ];
 }

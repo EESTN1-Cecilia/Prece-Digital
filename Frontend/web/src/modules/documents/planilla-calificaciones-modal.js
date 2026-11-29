@@ -6,7 +6,7 @@ import { useUsuarioActual } from "../../estado/index.js";
 import { StudentsService } from "../students/students-service.js";
 import { PLANES_BOLETIN } from "../students/components/boletin-digital-modal.js";
 import { descargarPlanillaPdf } from "./planilla-pdf.js";
-import { calcularMetricas, resumenCurso } from "./planilla-estructura.js";
+import { calcularMetricas, promedioParciales, resumenCurso } from "./planilla-estructura.js";
 import { descargarPlanillaXlsx } from "./planilla-xlsx.js";
 import { BoletinOficialService } from "../boletin/boletin-oficial-service.js";
 import { buscarNota, recalcularNota } from "../boletin/boletin-oficial-datos.js";
@@ -69,6 +69,9 @@ export function obtenerClavesMateriaBoletin(materiaDocente, anio = 1) {
 // ============================================================================
 // MODAL: PLANILLA DE CALIFICACIONES OFICIAL PBA (VISTA DOCENTE Y LEGAJO)
 // ============================================================================
+/* Nº + alumno + 1er cuatrimestre (3 parciales, val., inas., nota) + 2do igual + 3 de intensificacion + final. */
+const COLUMNAS_TABLA = 2 + 6 + 6 + 3 + 1;
+
 export function PlanillaCalificacionesModal({
   abierto,
   onCerrar,
@@ -322,12 +325,15 @@ export function PlanillaCalificacionesModal({
       const c2 = esConcepto(rawC2) ? "" : rawC2;
       const dic = entrada.diciembre || "-";
       const feb = entrada.febrero || "-";
-      const final = recalcularNota({ informe1: c1, informe2: c2, diciembre: entrada.diciembre || "", febrero: entrada.febrero || "" }).definitiva;
+      const i1 = entrada.intensificacion1 || "-";
+      const final = recalcularNota({ informe1: c1, informe2: c2, intensificacion1: entrada.intensificacion1 || "", diciembre: entrada.diciembre || "", febrero: entrada.febrero || "" }).definitiva;
 
       const p1 = detalle.p1 || "";
       const p2 = detalle.p2 || "";
       const p3 = detalle.p3 || "";
       const p4 = detalle.p4 || "";
+      const p5 = detalle.p5 || "";
+      const p6 = detalle.p6 || "";
       const f1 = Number(detalle.f1) || 0;
       const f2 = Number(detalle.f2) || 0;
       let v1 = detalle.v1 || (esConcepto(rawC1) ? rawC1.toUpperCase() : "");
@@ -341,7 +347,7 @@ export function PlanillaCalificacionesModal({
         claves.some((c) => k.toUpperCase() === c.toUpperCase())
       );
 
-      return { p1, p2, v1, c1, f1, p3, p4, v2, c2, f2, dic, feb, final, clavesPrevias };
+      return { p1, p2, p5, v1, c1, f1, p3, p4, p6, v2, c2, f2, i1, dic, feb, final, clavesPrevias };
     },
     [anioNum, materiaStr]
   );
@@ -514,24 +520,18 @@ export function PlanillaCalificacionesModal({
 
         const updated = { ...e, [field]: value };
 
-        // Auto-cálculo si se editan notas parciales del 1er cuatrimestre
-        if (field === "p1" || field === "p2") {
-          const np1 = parseFloat(field === "p1" ? value : e.p1);
-          const np2 = parseFloat(field === "p2" ? value : e.p2);
-          if (!isNaN(np1) && !isNaN(np2)) {
-            const prom1 = ((np1 + np2) / 2).toFixed(1);
-            updated.c1 = prom1.endsWith(".0") ? prom1.slice(0, -2) : prom1;
+        // Auto-cálculo: la nota del cuatrimestre es el promedio de los parciales cargados (hasta 3)
+        if (["p1", "p2", "p5"].includes(field)) {
+          const prom1 = promedioParciales(updated.p1, updated.p2, updated.p5);
+          if (prom1) {
+            updated.c1 = prom1;
             if (!e.v1) updated.v1 = parseFloat(prom1) >= 7 ? "TEA" : "TEP";
           }
         }
-
-        // Auto-cálculo si se editan notas parciales del 2do cuatrimestre
-        if (field === "p3" || field === "p4") {
-          const np3 = parseFloat(field === "p3" ? value : e.p3);
-          const np4 = parseFloat(field === "p4" ? value : e.p4);
-          if (!isNaN(np3) && !isNaN(np4)) {
-            const prom2 = ((np3 + np4) / 2).toFixed(1);
-            updated.c2 = prom2.endsWith(".0") ? prom2.slice(0, -2) : prom2;
+        if (["p3", "p4", "p6"].includes(field)) {
+          const prom2 = promedioParciales(updated.p3, updated.p4, updated.p6);
+          if (prom2) {
+            updated.c2 = prom2;
             if (!e.v2) updated.v2 = parseFloat(prom2) >= 7 ? "TEA" : "TEP";
           }
         }
@@ -551,7 +551,9 @@ export function PlanillaCalificacionesModal({
         }
 
         // Recalcular Calificación Final
-        const valC1 = parseFloat(field === "c1" ? value : updated.c1);
+        // La intensificacion del 1er cuatrimestre reemplaza a la nota del 1ro en el promedio
+        const valI1 = parseFloat(field === "i1" ? value : updated.i1);
+        const valC1 = !isNaN(valI1) ? valI1 : parseFloat(field === "c1" ? value : updated.c1);
         const valC2 = parseFloat(field === "c2" ? value : updated.c2);
         const valDic = parseFloat(field === "dic" ? value : updated.dic);
         const valFeb = parseFloat(field === "feb" ? value : updated.feb);
@@ -590,10 +592,11 @@ export function PlanillaCalificacionesModal({
         const notasPayload = {
           informe1: vacio(st.c1) || vacio(st.v1),
           informe2: vacio(st.c2) || vacio(st.v2),
+          intensificacion1: vacio(st.i1),
           diciembre: vacio(st.dic),
           febrero: vacio(st.feb)
         };
-        const detallePayload = { p1: st.p1, p2: st.p2, v1: st.v1, f1: st.f1, p3: st.p3, p4: st.p4, v2: st.v2, f2: st.f2 };
+        const detallePayload = { p1: st.p1, p2: st.p2, p5: st.p5, v1: st.v1, f1: st.f1, p3: st.p3, p4: st.p4, p6: st.p6, v2: st.v2, f2: st.f2 };
 
         await BoletinOficialService.guardarMateria(st.id, {
           ciclo: cicloLectivo,
@@ -1045,22 +1048,23 @@ export function PlanillaCalificacionesModal({
                   h("span", { className: "col-name-label-desktop" }, "APELLIDO/S Y NOMBRE/S DEL/LA ESTUDIANTE ⬍"),
                   h("span", { className: "col-name-label-mobile" }, "ESTUDIANTE ⬍")
                 ),
-                h("th", { colSpan: 4 }, "1º CUATRIMESTRE"),
-                h("th", { colSpan: 4 }, "2º CUATRIMESTRE"),
-                h("th", { colSpan: 2 }, "INTENSIFICACIÓN"),
+                h("th", { colSpan: 6 }, "1º CUATRIMESTRE"),
+                h("th", { colSpan: 6 }, "2º CUATRIMESTRE"),
+                h("th", { colSpan: 3 }, "INTENSIFICACIÓN"),
                 h("th", { rowSpan: 2, className: "col-cal-final", style: { minWidth: "75px" } }, "CALIF. FINAL")
               ),
               h(
                 "tr",
                 null,
-                h("th", { className: "col-sub", style: { width: "65px" } }, "PARC."),
+                h("th", { className: "col-sub", colSpan: 3, style: { width: "120px" } }, "PARCIALES"),
                 h("th", { className: "col-sub", style: { width: "55px" } }, "VAL. PREL."),
-                h("th", { className: "col-sub", style: { width: "55px" } }, "CALIF. 1C"),
                 h("th", { className: "col-sub", style: { width: "42px" } }, "INAS."),
-                h("th", { className: "col-sub", style: { width: "65px" } }, "PARC."),
+                h("th", { className: "col-sub", style: { width: "58px" } }, "1° CUATR."),
+                h("th", { className: "col-sub", colSpan: 3, style: { width: "120px" } }, "PARCIALES"),
                 h("th", { className: "col-sub", style: { width: "55px" } }, "VAL. PREL."),
-                h("th", { className: "col-sub", style: { width: "55px" } }, "CALIF. 2C"),
                 h("th", { className: "col-sub", style: { width: "42px" } }, "INAS."),
+                h("th", { className: "col-sub", style: { width: "58px" } }, "2° CUATR."),
+                h("th", { className: "col-sub", style: { width: "52px" } }, "INT. 1° CUA."),
                 h("th", { className: "col-sub", style: { width: "48px" } }, "DIC."),
                 h("th", { className: "col-sub", style: { width: "48px" } }, "FEB.")
               )
@@ -1072,13 +1076,13 @@ export function PlanillaCalificacionesModal({
                 ? h(
                     "tr",
                     null,
-                    h("td", { colSpan: 13, style: { textAlign: "center", padding: "20px", color: "#64748b" }, className: "text-muted" }, "Cargando estudiantes y calificaciones...")
+                    h("td", { colSpan: COLUMNAS_TABLA, style: { textAlign: "center", padding: "20px", color: "#64748b" }, className: "text-muted" }, "Cargando estudiantes y calificaciones...")
                   )
                 : estudiantesOrdenados.length === 0
                 ? h(
                     "tr",
                     null,
-                    h("td", { colSpan: 13, style: { textAlign: "center", padding: "26px", color: "#64748b", fontStyle: "italic" } }, grupoTaller
+                    h("td", { colSpan: COLUMNAS_TABLA, style: { textAlign: "center", padding: "26px", color: "#64748b", fontStyle: "italic" } }, grupoTaller
                       ? `Ningún alumno de ${cursoStr} ${divisionStr}° tiene asignado el grupo de taller ${grupoTaller}. La Jefatura de Área lo carga en Talleres.`
                       : "No se encontraron alumnos matriculados en esta división.")
                   )
@@ -1102,23 +1106,23 @@ export function PlanillaCalificacionesModal({
                         e.dni ? h("span", { className: "text-muted font-mono doc-planilla-dni", style: { fontSize: "10px", marginLeft: "6px" } }, `(${e.dni})`) : null
                       ),
 
-                      // 1er Cuatrimestre: Parciales
-                      h(
-                        "td",
-                        { style: { padding: "2px" } },
-                        h("input", {
-                          disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre1,
-                          type: "text",
-                          className: "doc-planilla-cell-input",
-                          placeholder: "p1 - p2",
-                          value: `${e.p1 || ""}${e.p2 ? ` - ${e.p2}` : ""}`,
-                          onChange: (ev) => {
-                            const val = ev.target.value;
-                            const parts = val.split("-").map((p) => p.trim());
-                            handleCellChange(e.id, "p1", parts[0] || "");
-                            if (parts[1] !== undefined) handleCellChange(e.id, "p2", parts[1]);
-                          }
-                        })
+                      // 1° cuatrimestre: hasta 3 parciales
+                      ...[["p1", "1"], ["p2", "2"], ["p5", "3"]].map(([campo, numero]) =>
+                        h(
+                          "td",
+                          { key: campo, style: { padding: "2px" } },
+                          h("input", {
+                            disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre1,
+                            type: "text",
+                            inputMode: "decimal",
+                            maxLength: 4,
+                            className: "doc-planilla-cell-input",
+                            placeholder: `P${numero}`,
+                            "aria-label": `Parcial ${numero} 1° cuatrimestre de ${e.apellido}`,
+                            value: e[campo] || "",
+                            onChange: (ev) => handleCellChange(e.id, campo, ev.target.value)
+                          })
+                        )
                       ),
 
                       // 1er Cuatrimestre: Valoración Preliminar (TEA, TEP, TED)
@@ -1140,20 +1144,6 @@ export function PlanillaCalificacionesModal({
                         })
                       ),
 
-                      // 1er Cuatrimestre: Calif. 1C
-                      h(
-                        "td",
-                        { style: { padding: "2px" } },
-                        h("input", {
-                          disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre1,
-                          type: "text",
-                          maxLength: 4,
-                          className: `doc-planilla-cell-input ${parseFloat(e.c1) >= 7 ? "doc-planilla-cell-input--approved" : e.c1 ? "doc-planilla-cell-input--disapproved" : ""}`,
-                          value: e.c1 || "",
-                          onChange: (ev) => handleCellChange(e.id, "c1", ev.target.value)
-                        })
-                      ),
-
                       // 1er Cuatrimestre: Inasistencias
                       h(
                         "td",
@@ -1169,23 +1159,37 @@ export function PlanillaCalificacionesModal({
                         })
                       ),
 
-                      // 2do Cuatrimestre: Parciales
+                      // 1er Cuatrimestre: Calif. 1C
                       h(
                         "td",
                         { style: { padding: "2px" } },
                         h("input", {
-                          disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre2,
+                          disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre1,
                           type: "text",
-                          className: "doc-planilla-cell-input",
-                          placeholder: "p3 - p4",
-                          value: `${e.p3 || ""}${e.p4 ? ` - ${e.p4}` : ""}`,
-                          onChange: (ev) => {
-                            const val = ev.target.value;
-                            const parts = val.split("-").map((p) => p.trim());
-                            handleCellChange(e.id, "p3", parts[0] || "");
-                            if (parts[1] !== undefined) handleCellChange(e.id, "p4", parts[1]);
-                          }
+                          maxLength: 4,
+                          className: `doc-planilla-cell-input ${parseFloat(e.c1) >= 7 ? "doc-planilla-cell-input--approved" : e.c1 ? "doc-planilla-cell-input--disapproved" : ""}`,
+                          value: e.c1 || "",
+                          onChange: (ev) => handleCellChange(e.id, "c1", ev.target.value)
                         })
+                      ),
+
+                      // 2° cuatrimestre: hasta 3 parciales
+                      ...[["p3", "1"], ["p4", "2"], ["p6", "3"]].map(([campo, numero]) =>
+                        h(
+                          "td",
+                          { key: campo, style: { padding: "2px" } },
+                          h("input", {
+                            disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre2,
+                            type: "text",
+                            inputMode: "decimal",
+                            maxLength: 4,
+                            className: "doc-planilla-cell-input",
+                            placeholder: `P${numero}`,
+                            "aria-label": `Parcial ${numero} 2° cuatrimestre de ${e.apellido}`,
+                            value: e[campo] || "",
+                            onChange: (ev) => handleCellChange(e.id, campo, ev.target.value)
+                          })
+                        )
                       ),
 
                       // 2do Cuatrimestre: Valoración Preliminar (TEA, TEP, TED)
@@ -1207,6 +1211,21 @@ export function PlanillaCalificacionesModal({
                         })
                       ),
 
+                      // 2do Cuatrimestre: Inasistencias
+                      h(
+                        "td",
+                        { style: { padding: "2px" } },
+                        h("input", {
+                          disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre2,
+                          type: "number",
+                          min: 0,
+                          max: 99,
+                          className: "doc-planilla-cell-input",
+                          value: e.f2 ?? 0,
+                          onChange: (ev) => handleCellChange(e.id, "f2", Number(ev.target.value) || 0)
+                        })
+                      ),
+
                       // 2do Cuatrimestre: Calif. 2C
                       h(
                         "td",
@@ -1221,18 +1240,18 @@ export function PlanillaCalificacionesModal({
                         })
                       ),
 
-                      // 2do Cuatrimestre: Inasistencias
+                      // Intensificación: Intensificación del 1er cuatrimestre (se carga en el 2do; aprueba con 4)
                       h(
                         "td",
                         { style: { padding: "2px" } },
                         h("input", {
                           disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre2,
-                          type: "number",
-                          min: 0,
-                          max: 99,
-                          className: "doc-planilla-cell-input",
-                          value: e.f2 ?? 0,
-                          onChange: (ev) => handleCellChange(e.id, "f2", Number(ev.target.value) || 0)
+                          type: "text",
+                          maxLength: 4,
+                          "aria-label": `Intensificación 1° cuatrimestre de ${e.apellido}`,
+                          className: `doc-planilla-cell-input ${parseFloat(e.i1) >= 4 ? "doc-planilla-cell-input--approved" : parseFloat(e.i1) > 0 ? "doc-planilla-cell-input--disapproved" : ""}`,
+                          value: e.i1 || "-",
+                          onChange: (ev) => handleCellChange(e.id, "i1", ev.target.value)
                         })
                       ),
 

@@ -136,9 +136,11 @@ function normalizarNombreMateria(nombre) {
 function calcularValoresNota(nota = {}) {
   const c1 = String(nota.informe1 ?? "").trim() || null;
   const c2 = String(nota.informe2 ?? "").trim() || null;
+  const i1 = String(nota.intensificacion1 ?? "").trim() || null;
   const dic = String(nota.diciembre ?? "").trim() || null;
   const feb = String(nota.febrero ?? "").trim() || null;
-  const n1 = parseFloat(String(c1 ?? "").replace(",", "."));
+  /* La intensificacion del 1er cuatrimestre reemplaza a su nota en el promedio. */
+  const n1 = parseFloat(String(i1 ?? c1 ?? "").replace(",", "."));
   const n2 = parseFloat(String(c2 ?? "").replace(",", "."));
   const promedio = !Number.isNaN(n1) && !Number.isNaN(n2) ? Math.round(((n1 + n2) / 2) * 100) / 100 : null;
   const definitiva = feb || dic || (promedio !== null ? String(promedio) : null);
@@ -146,6 +148,9 @@ function calcularValoresNota(nota = {}) {
     calificaciones: {
       primerCuatrimestre: c1,
       segundoCuatrimestre: c2,
+      intensificacion1: i1,
+      diciembre: dic,
+      febrero: feb,
       definitiva
     },
     promedio

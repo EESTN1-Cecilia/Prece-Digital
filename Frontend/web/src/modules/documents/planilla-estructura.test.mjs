@@ -25,3 +25,13 @@ test("metricas separadas por cuatrimestre", () => {
   assert.deepEqual([m.c1.aprobados, m.c1.desaprobados, m.c1.sinCalificar, m.c1.promedio], [1, 1, 1, "6"]);
   assert.deepEqual([m.c2.aprobados, m.c2.desaprobados, m.c2.sinCalificar, m.c2.promedio], [1, 1, 1, "6"]);
 });
+
+test("estructura nueva: 3 parciales, inasistencias antes de la nota e intensificacion del 1er cuatrimestre", async () => {
+  const { COLUMNAS, valoresFila, promedioParciales } = await import("./planilla-estructura.js");
+  assert.deepEqual(COLUMNAS.map((c) => c.id), ["num", "alumno", "parc1", "val1", "inas1", "calif1", "parc2", "val2", "inas2", "calif2", "int1", "dic", "feb", "final"]);
+  const fila = valoresFila({ num: 1, apellido: "PEREZ", nombre: "Ana", p1: "6", p2: "7", p5: "8", v1: "TEA", f1: 2, c1: "7", p3: "4", p4: "", p6: "5", v2: "TEP", f2: 0, c2: "4.5", i1: "6", dic: "", feb: "", final: "" });
+  assert.deepEqual(fila.slice(2, 13), ["6 - 7 - 8", "TEA", 2, 7, "4 - 5", "TEP", 0, 4.5, 6, "-", "-"]);
+  assert.equal(promedioParciales("6", "7", "8"), "7");
+  assert.equal(promedioParciales("6", "", "7"), "6.5");
+  assert.equal(promedioParciales("", "", ""), "");
+});
