@@ -35,12 +35,41 @@ export const CONCEPTOS = [
 export const CONCEPTOS_VALIDOS = CONCEPTOS.map((concepto) => concepto.valor);
 
 /* Escala numerica vigente. La nota de aprobacion define la condicion derivada. */
+/* Se aprueba con 7 o mas (6 o menos es desaprobado). En el periodo de
+   intensificacion (diciembre o febrero) se aprueba de 4 a 10. */
 export const ESCALA = {
   minimo: 1,
   maximo: 10,
-  aprobacion: 6,
+  aprobacion: 7,
+  aprobacionIntensificacion: 4,
   decimales: 2
 };
+
+/* Una calificacion es de intensificacion si es del registro anual (sin
+   cuatrimestre) y corresponde a diciembre o febrero. */
+export function esIntensificacion(calificacion = {}) {
+  const periodo = String(calificacion.periodo?.etiqueta ?? calificacion.periodo ?? "");
+  /* La intensificacion del 1er cuatrimestre se carga durante el 2do. */
+  if (/intensific/i.test(periodo)) return true;
+  if (calificacion.cuatrimestre !== null && calificacion.cuatrimestre !== undefined) return false;
+  return calificacion.tipoEvaluacion === "recuperatorio" || /diciembre|febrero/i.test(periodo);
+}
+
+/* Columna del boletin a la que pertenece una calificacion:
+   c1 | c2 | i1 (intensificacion del 1er cuatrimestre) | diciembre | febrero | anual. */
+export function columnaBoletin(calificacion = {}) {
+  const periodo = String(calificacion.periodo?.etiqueta ?? calificacion.periodo ?? "");
+  if (/intensific/i.test(periodo) && calificacion.cuatrimestre != null) return "i1";
+  if (calificacion.cuatrimestre === 1) return "c1";
+  if (calificacion.cuatrimestre === 2) return "c2";
+  if (calificacion.tipoEvaluacion === "recuperatorio" || /febrero/i.test(periodo)) return "febrero";
+  if (/diciembre/i.test(periodo)) return "diciembre";
+  return "anual";
+}
+
+export function notaDeAprobacion({ intensificacion = false } = {}) {
+  return intensificacion ? ESCALA.aprobacionIntensificacion : ESCALA.aprobacion;
+}
 
 export const CONDICIONES = [
   { valor: "aprobado", descripcion: "El alumno alcanza la nota de aprobacion." },
@@ -151,12 +180,12 @@ export function interpretarValor(valor) {
   return null;
 }
 
-export function condicionDe(nota) {
+export function condicionDe(nota, { intensificacion = false } = {}) {
   if (nota === null || nota === undefined) {
     return null;
   }
 
-  return nota >= ESCALA.aprobacion ? "aprobado" : "desaprobado";
+  return nota >= notaDeAprobacion({ intensificacion }) ? "aprobado" : "desaprobado";
 }
 
 /* Comparaciones de texto sin tildes ni mayusculas. */

@@ -33,6 +33,16 @@ import courseChangesRepository from "../course-changes/course-changes.repository
 import workshopsRepository from "../workshops/workshops.repository.mjs";
 import planillasRepository from "../attendance/planillas.repository.mjs";
 
+/* En los meses con planilla oficial manda la planilla (sus A, J, T y AT); en los
+   demas meses se usan los registros cargados por otra via. */
+function conPlanillaOficial(alumnoId, registros, dePlanilla) {
+  const alumno = studentRepository.findById(alumnoId);
+  const curso = alumno ? `${alumno.curso}-${alumno.division}` : null;
+  const meses = planillasRepository.mesesOficiales(alumnoId, curso);
+  const fueraDePlanilla = registros.filter((registro) => !meses.has(String(registro.fecha ?? "").slice(0, 7)));
+  return unirConPlanilla(fueraDePlanilla, dePlanilla);
+}
+
 function unirConPlanilla(registros, dePlanilla) {
   const ocupados = new Set(registros.map((registro) => `${registro.alumnoId}|${registro.fecha}`));
   return [...registros, ...dePlanilla.filter((registro) => !ocupados.has(`${registro.alumnoId}|${registro.fecha}`))];
@@ -153,14 +163,14 @@ const studentPortalRepository = {
   /* Registros por tipo + marcas de la planilla oficial del preceptor. Si un dia
      ya tiene registro cargado a mano, vale ese y la marca de la planilla se ignora. */
   registrosAsistenciaDe(alumnoId) {
-    return unirConPlanilla(attendanceAlertsRepository.listInasistencias({ alumnoId }), planillasRepository.registrosOficiales(alumnoId));
+    return conPlanillaOficial(alumnoId, attendanceAlertsRepository.listInasistencias({ alumnoId }), planillasRepository.registrosOficiales(alumnoId));
   },
 
   registrosAsistenciaPorAlumno() {
-    return agruparPor(
-      unirConPlanilla(attendanceAlertsRepository.listInasistencias({}), planillasRepository.registrosOficiales()),
-      "alumnoId"
-    );
+    const registros = agruparPor(attendanceAlertsRepository.listInasistencias({}), "alumnoId");
+    const dePlanilla = agruparPor(planillasRepository.registrosOficiales(), "alumnoId");
+    const ids = new Set([...registros.keys(), ...dePlanilla.keys()]);
+    return new Map([...ids].map((id) => [id, conPlanillaOficial(id, registros.get(id) ?? [], dePlanilla.get(id) ?? [])]));
   },
 
   /* ---------------- Situacion academica ---------------------------------- */

@@ -138,6 +138,7 @@ const ESTILOS = `
 const COLS_NOTA = [
   ["informe1", true],
   ["informe2", true],
+  ["intensificacion1", true],
   ["promedioAnual", false],
   ["diciembre", true],
   ["febrero", true],
@@ -145,7 +146,8 @@ const COLS_NOTA = [
 ];
 
 /* Columna del boletin -> periodo de carga que la Direccion puede bloquear. */
-const PERIODO_DE_CAMPO = { informe1: "cuatrimestre1", informe2: "cuatrimestre2", diciembre: "diciembre", febrero: "febrero" };
+/* La intensificacion del 1er cuatrimestre se carga durante el 2do. */
+const PERIODO_DE_CAMPO = { informe1: "cuatrimestre1", informe2: "cuatrimestre2", intensificacion1: "cuatrimestre2", diciembre: "diciembre", febrero: "febrero" };
 
 export function BoletinOficialModal({ abierto, onCerrar, alumno }) {
   const anioAlumno = anioDelAlumno(alumno);
@@ -233,7 +235,7 @@ export function BoletinOficialModal({ abierto, onCerrar, alumno }) {
 
   const guardar = async () => {
     if (guardando || !boletin) return;
-    const camposEditables = ["informe1", "informe2", "diciembre", "febrero"];
+    const camposEditables = ["informe1", "informe2", "intensificacion1", "diciembre", "febrero"];
     for (const [materia, notas] of Object.entries(boletin.notas)) {
       for (const campo of camposEditables) {
         const valor = String(notas[campo] ?? "").trim();
@@ -309,7 +311,7 @@ export function BoletinOficialModal({ abierto, onCerrar, alumno }) {
     );
   };
 
-  const filaSeccion = (titulo) => h("tr", { className: "bof-sec", key: `s-${titulo}` }, h("td", { colSpan: 8 }, titulo));
+  const filaSeccion = (titulo) => h("tr", { className: "bof-sec", key: `s-${titulo}` }, h("td", { colSpan: 9 }, titulo));
   const filasMaterias = (lista) =>
     lista.map((materia) =>
       h("tr", { key: materia }, h("td", { className: "bof-mat" }, materia), ...COLS_NOTA.map((c) => celdaNota(materia, c)), h("td", null, ""))
@@ -358,12 +360,12 @@ export function BoletinOficialModal({ abierto, onCerrar, alumno }) {
             h(
               "colgroup",
               null,
-              ...[26, 9, 9, 10, 9, 9, 11, 17].map((p, i) => h("col", { key: i, style: { width: `${p}%` } }))
+              ...[24, 8, 8, 9, 9, 8, 8, 10, 16].map((p, i) => h("col", { key: i, style: { width: `${p}%` } }))
             ),
             h(
               "thead",
               null,
-              h("tr", null, ...["Materias", "1° Informe", "2° Informe", "Promedio anual", "Diciembre", "Febrero", "Calif. definitiva", "Firmas"].map((t) => h("th", { key: t }, t)))
+              h("tr", null, ...["Materias", "1° Informe", "2° Informe", "Intensif. 1° cuatr.", "Promedio anual", "Diciembre", "Febrero", "Calif. definitiva", "Firmas"].map((t) => h("th", { key: t }, t)))
             ),
             h(
               "tbody",
@@ -382,7 +384,7 @@ export function BoletinOficialModal({ abierto, onCerrar, alumno }) {
                   h("input", { value: boletin.inasistencias, inputMode: "numeric", maxLength: 3, disabled: guardando, "aria-label": "Inasistencia total", onChange: (e) => cambiar((b) => ({ ...b, inasistencias: e.target.value.replace(/\D/g, "") })) }),
                   " días"
                 ),
-                h("td", { colSpan: 3, style: { textAlign: "right", padding: "0 8px" } }, "PROMEDIO GENERAL ANUAL:"),
+                h("td", { colSpan: 4, style: { textAlign: "right", padding: "0 8px" } }, "PROMEDIO GENERAL ANUAL:"),
                 h("td", { className: "bof-def" }, promedioGeneral(boletin.notas, materias) || "—"),
                 h("td", null, "")
               )

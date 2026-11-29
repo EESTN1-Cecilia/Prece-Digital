@@ -72,8 +72,25 @@ describe("boletin", () => {
     }
   });
 
-  it("sin materias informa que no hay calificaciones", () => {
+  it("sin materias lo informa", () => {
     const html = boletinHtml({ ...datos, materias: [] });
-    assert.ok(html.includes("Todavía no hay calificaciones registradas"));
+    assert.ok(html.includes("Todavía no hay materias para este ciclo"));
+  });
+});
+
+describe("estructura del boletin", () => {
+  it("el HTML trae los grupos y las 6 columnas del boletin oficial", async () => {
+    const { boletinHtml: html, COLUMNAS_BOLETIN } = await import("../src/utils/boletin.js");
+    assert.deepEqual(COLUMNAS_BOLETIN.map((c) => c.clave), ["c1", "c2", "i1", "diciembre", "febrero", "final"]);
+    const nota = (valor, estado) => ({ valor, nota: Number(valor), estado, tipoEvaluacion: "escrito", fecha: "2026-07-01" });
+    const periodos = Object.fromEntries(COLUMNAS_BOLETIN.map((c) => [c.clave, { resultado: null }]));
+    periodos.i1 = { resultado: nota("6", "aprobada") };
+    const texto = html({
+      alumno: { nombreCompleto: "DEMO, Alumno", dni: "1", cursoDivision: "1° 1°" },
+      materias: [{ materiaId: "m1", materia: "MATEMÁTICA", periodos, estadoActual: "aprobada", estadoActualEtiqueta: "Aprobada" }],
+      inasistencias: { ausentes: 0, ausentesJustificados: 0, ausentesInjustificados: 0, llegadasTarde: 0, ausentesParciales: 0 },
+      materiasPendientes: [], cicloLectivo: 2026, criterio: ""
+    });
+    for (const titulo of ["1er cuatrimestre", "2do cuatrimestre", "Intensificación", "Intensificación 1er cuatrimestre", "Diciembre", "Febrero", "Final"]) assert.ok(texto.includes(titulo), titulo);
   });
 });

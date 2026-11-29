@@ -23,6 +23,8 @@ import { PLANES_BOLETIN, claveMateria } from "../../../Shared/src/planes-boletin
 export const CAMPOS = {
   informe1: { cuatrimestre: 1, tipoEvaluacion: "escrito", periodo: "Informe 1" },
   informe2: { cuatrimestre: 2, tipoEvaluacion: "escrito", periodo: "Informe 2" },
+  /* Intensificacion del 1er cuatrimestre: se carga durante el 2do. */
+  intensificacion1: { cuatrimestre: 2, tipoEvaluacion: "recuperatorio", periodo: "Intensificación 1er cuatrimestre" },
   diciembre: { cuatrimestre: null, tipoEvaluacion: "escrito", periodo: "Diciembre" },
   febrero: { cuatrimestre: null, tipoEvaluacion: "recuperatorio", periodo: "Febrero" }
 };
@@ -38,6 +40,7 @@ const VACIO = new Set(["", "-", "—"]);
 const hoy = () => new Date().toISOString().slice(0, 10);
 
 function campoDe(calificacion) {
+  if (calificacion.cuatrimestre != null && /intensific/i.test(String(calificacion.periodo?.etiqueta ?? calificacion.periodo ?? ""))) return "intensificacion1";
   if (calificacion.cuatrimestre === 1) return "informe1";
   if (calificacion.cuatrimestre === 2) return "informe2";
   return calificacion.tipoEvaluacion === "recuperatorio" || calificacion.periodo === "Febrero" ? "febrero" : "diciembre";
@@ -63,7 +66,7 @@ function armar(alumno, anio) {
   const notas = {};
   for (const [materiaId, lista] of porMateria) {
     const nombre = academicRepository.findSubjectRefById(materiaId)?.nombre ?? materiaId;
-    const fila = { informe1: "", informe2: "", diciembre: "", febrero: "" };
+    const fila = { informe1: "", informe2: "", intensificacion1: "", diciembre: "", febrero: "" };
     for (const campo of Object.keys(CAMPOS)) {
       const ultima = ultimaCalificacion(lista.filter((item) => campoDe(item) === campo));
       if (ultima) fila[campo] = String(ultima.valor);

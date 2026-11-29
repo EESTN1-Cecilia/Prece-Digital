@@ -681,6 +681,12 @@ a.pa-indicador:hover {
 }
 
 .pa-boletin__nota--vacia { color: var(--pa-gris); font-weight: 400; }
+
+/* Encabezado en dos filas (grupo arriba, columna abajo) como el boletin oficial. */
+.pa-boletin__tabla thead th { text-align: center; vertical-align: middle; }
+.pa-boletin__tabla thead th:first-child { text-align: left; }
+.pa-boletin__tabla thead th[scope="colgroup"] { border-bottom: 1px solid var(--pa-linea); }
+.pa-boletin__subcol { font-size: 11px; line-height: 1.25; font-weight: 700; white-space: normal; min-width: 76px; }
 .pa-boletin__nota--tep { color: var(--pa-alerta); background: var(--pa-alerta-fondo); }
 .pa-boletin__nota--ted,
 .pa-boletin__nota--debajo_de_6 { color: var(--pa-peligro); background: var(--pa-peligro-fondo); }

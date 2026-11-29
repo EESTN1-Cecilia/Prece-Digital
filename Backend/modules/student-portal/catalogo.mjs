@@ -130,7 +130,7 @@ export const ESTADOS_CALIFICACION = {
   aprobada: { valor: "aprobada", etiqueta: "Aprobada" },
   tep: { valor: "tep", etiqueta: "TEP" },
   ted: { valor: "ted", etiqueta: "TED" },
-  debajoDe6: { valor: "debajo_de_6", etiqueta: "Nota inferior a 6" },
+  debajoDe6: { valor: "debajo_de_6", etiqueta: "Desaprobada" },
   pendiente: { valor: "pendiente", etiqueta: "Pendiente de aprobación" },
   sinCalificacion: { valor: "sin_calificacion", etiqueta: "Sin calificación" }
 };
@@ -138,7 +138,7 @@ export const ESTADOS_CALIFICACION = {
 /* Clasifica un valor tal como lo cargo el docente, con la escala vigente del
    modulo de calificaciones (aprobacion desde ESCALA.aprobacion y conceptos
    TEA/TEP/TED). No redondea ni promedia. */
-export function clasificarValor(valor) {
+export function clasificarValor(valor, { intensificacion = false } = {}) {
   const info = interpretarValor(valor);
 
   if (!info) {
@@ -151,7 +151,9 @@ export function clasificarValor(valor) {
     return ESTADOS_CALIFICACION.aprobada.valor; // TEA
   }
 
-  return info.nota >= ESCALA.aprobacion ? ESTADOS_CALIFICACION.aprobada.valor : ESTADOS_CALIFICACION.debajoDe6.valor;
+  /* 7 o mas aprueba; en diciembre o febrero (intensificacion), 4 o mas. */
+  const minimo = intensificacion ? ESCALA.aprobacionIntensificacion : ESCALA.aprobacion;
+  return info.nota >= minimo ? ESTADOS_CALIFICACION.aprobada.valor : ESTADOS_CALIFICACION.debajoDe6.valor;
 }
 
 export function etiquetaEstado(valor) {
@@ -159,10 +161,16 @@ export function etiquetaEstado(valor) {
 }
 
 /* Periodos del boletin. `null` es el registro anual (calificacion final). */
+/* Estructura del boletin (grupo = encabezado de arriba):
+   1er cuatrimestre | 2do cuatrimestre (calificacion + intensificacion del 1ro) |
+   Intensificacion (diciembre, febrero) | Final. */
 export const PERIODOS_BOLETIN = [
-  { cuatrimestre: 1, clave: "c1", etiqueta: "1° cuatrimestre" },
-  { cuatrimestre: 2, clave: "c2", etiqueta: "2° cuatrimestre" },
-  { cuatrimestre: null, clave: "final", etiqueta: "Calificación final" }
+  { cuatrimestre: 1, clave: "c1", grupo: "1er cuatrimestre", etiqueta: "Calificación 1er cuatrimestre" },
+  { cuatrimestre: 2, clave: "c2", grupo: "2do cuatrimestre", etiqueta: "Calificación 2do cuatrimestre" },
+  { clave: "i1", grupo: "2do cuatrimestre", etiqueta: "Intensificación 1er cuatrimestre" },
+  { clave: "diciembre", grupo: "Intensificación", etiqueta: "Diciembre" },
+  { clave: "febrero", grupo: "Intensificación", etiqueta: "Febrero" },
+  { cuatrimestre: null, clave: "final", grupo: "Final", etiqueta: "Final" }
 ];
 
 export function etiquetaCuatrimestre(cuatrimestre) {
@@ -189,7 +197,7 @@ export { CONCEPTOS_VALIDOS, ESCALA };
    falta"), asi que se informan por separado y sin convertir. */
 export const TIPOS_ASISTENCIA = {
   ausente: { valor: "ausente", etiqueta: "Ausente completo" },
-  parcial: { valor: "ausente_parcial", etiqueta: "Ausente parcial (retiro anticipado)" },
+  parcial: { valor: "ausente_parcial", etiqueta: "Media falta (ausente en taller o retiro)" },
   tarde: { valor: "tarde", etiqueta: "Llegada tarde" }
 };
 

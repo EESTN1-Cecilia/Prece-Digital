@@ -29,6 +29,16 @@ export function resumenBoletin({ materias, inasistencias, materiasPendientes }) 
   ];
 }
 
+/* Columnas del boletin en el orden del formulario oficial (las mismas que la web). */
+export const COLUMNAS_BOLETIN = [
+  { clave: "c1", corta: "1er C", grupo: "1er cuatrimestre", etiqueta: "Calificación 1er cuatrimestre" },
+  { clave: "c2", corta: "2do C", grupo: "2do cuatrimestre", etiqueta: "Calificación 2do cuatrimestre" },
+  { clave: "i1", corta: "Int. 1er C", grupo: "2do cuatrimestre", etiqueta: "Intensificación 1er cuatrimestre" },
+  { clave: "diciembre", corta: "Dic.", grupo: "Intensificación", etiqueta: "Diciembre" },
+  { clave: "febrero", corta: "Feb.", grupo: "Intensificación", etiqueta: "Febrero" },
+  { clave: "final", corta: "Final", grupo: "Final", etiqueta: "Final" }
+];
+
 export function esNotaMarcada(resultado) {
   return Boolean(resultado) && ["tep", "ted", "debajo_de_6"].includes(resultado.estado);
 }
@@ -63,12 +73,12 @@ export function boletinHtml(datos, { logo = "", emitido = new Date().toLocaleDat
 
   const filas = grupos
     .flatMap((grupo) => [
-      `<tr class="seccion"><th colspan="5">${esc(grupo.titulo)}</th></tr>`,
+      `<tr class="seccion"><th colspan="${COLUMNAS_BOLETIN.length + 2}">${esc(grupo.titulo)}</th></tr>`,
       ...grupo.materias.map((materia) => {
         const situacion = estadoMateria(materia);
         return `<tr>
           <th scope="row" class="materia">${esc(materia.materia)}${materia.docente ? `<span class="docente">${esc(materia.docente)}</span>` : ""}</th>
-          ${celda(materia.periodos.c1.resultado)}${celda(materia.periodos.c2.resultado)}${celda(materia.periodos.final.resultado)}
+          ${COLUMNAS_BOLETIN.map((columna) => celda(materia.periodos?.[columna.clave]?.resultado ?? null)).join("")}
           <td class="estado" style="color:${COLOR_ESTADO[materia.estadoActual] ?? "#1a0b0b"}">${esc(materia.estadoActualEtiqueta)}${situacion ? `<span class="docente">${esc(situacion)}</span>` : ""}</td>
         </tr>`;
       })
@@ -103,13 +113,14 @@ export function boletinHtml(datos, { logo = "", emitido = new Date().toLocaleDat
   table { width: 100%; border-collapse: collapse; margin-top: 12px; border: 1px solid #e6e6e6; }
   thead th { background: ${BORDO}; color: #fff; font-size: 9.5px; padding: 6px 8px; text-align: center; }
   thead th:first-child { text-align: left; }
+  thead tr.sub th { font-size: 7.5px; font-weight: 700; padding: 4px 3px; border-top: 1px solid #e8c5c5; border-left: 1px solid #e8c5c5; }
   tr.seccion th { background: ${BORDO}; color: #fff; text-align: left; font-size: 9px; letter-spacing: .04em; padding: 4px 10px; }
   td, tbody th.materia { border-top: 1px solid #e6e6e6; border-left: 1px solid #e6e6e6; padding: 6px 8px; vertical-align: middle; }
   tbody th.materia { text-align: left; font-size: 10.5px; border-left: 0; }
   .docente { display: block; font-weight: 400; font-size: 8px; color: #5a5555; margin-top: 2px; }
-  td.nota { text-align: center; font-weight: 700; width: 48px; }
+  td.nota { text-align: center; font-weight: 700; width: 46px; }
   td.nota.vacia { color: #7a7474; font-weight: 400; }
-  td.estado { font-weight: 700; font-size: 9.5px; width: 120px; }
+  td.estado { font-weight: 700; font-size: 9px; width: 96px; }
   tbody tr:nth-child(even) td, tbody tr:nth-child(even) th.materia { background-color: #fbf8f8; }
   .pie { display: flex; gap: 14px; margin-top: 14px; }
   .bloque { flex: 1; border: 1px solid #e6e6e6; border-left: 4px solid #e8c5c5; padding: 8px 12px; }
@@ -129,12 +140,15 @@ export function boletinHtml(datos, { logo = "", emitido = new Date().toLocaleDat
   </div>
   <div class="resumen">${resumenBoletin(datos).map(([e, v]) => `<div><strong>${esc(v)}</strong><span>${esc(e)}</span></div>`).join("")}</div>
   ${filas
-    ? `<table><thead><tr><th>Materia</th><th>1° C</th><th>2° C</th><th>Final</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>`
-    : `<p>Todavía no hay calificaciones registradas para este ciclo.</p>`}
+    ? `<table><thead>
+        <tr><th rowspan="2">Materia</th><th>1er cuatrimestre</th><th colspan="2">2do cuatrimestre</th><th colspan="2">Intensificación</th><th rowspan="2">Final</th><th rowspan="2">Estado</th></tr>
+        <tr class="sub">${COLUMNAS_BOLETIN.filter((columna) => columna.clave !== "final").map((columna) => `<th>${esc(columna.etiqueta)}</th>`).join("")}</tr>
+      </thead><tbody>${filas}</tbody></table>`
+    : `<p>Todavía no hay materias para este ciclo.</p>`}
   <div class="pie">
     <div class="bloque"><h3>Inasistencias</h3>
       <p>${esc(inasistencias.ausentes)} ausente(s) de jornada completa: ${esc(inasistencias.ausentesJustificados)} justificada(s), ${esc(inasistencias.ausentesInjustificados)} injustificada(s).</p>
-      ${inasistencias.llegadasTarde || inasistencias.ausentesParciales ? `<p>Llegadas tarde: ${esc(inasistencias.llegadasTarde)}. Retiros anticipados: ${esc(inasistencias.ausentesParciales)}.</p>` : ""}
+      ${inasistencias.llegadasTarde || inasistencias.ausentesParciales ? `<p>Llegadas tarde: ${esc(inasistencias.llegadasTarde)}. Medias faltas (AT o retiro): ${esc(inasistencias.ausentesParciales)}.</p>` : ""}
     </div>
     <div class="bloque"><h3>Materias pendientes de aprobación</h3>${pendientes}</div>
   </div>

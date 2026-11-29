@@ -14,7 +14,9 @@ import { alcanceDe, claveCurso } from "../preceptor-assignments/alcance.mjs";
 import studentRepository from "../students/students.repository.mjs";
 import planillasRepository, { clavePlanilla } from "./planillas.repository.mjs";
 
-export const CODIGOS_ASISTENCIA = ["P", "A", "J", "T", "—"];
+/* P presente, A ausente, J ausente justificado, T llegada tarde,
+   AT ausente en taller (media falta), — sin clase. */
+export const CODIGOS_ASISTENCIA = ["P", "A", "J", "T", "AT", "—"];
 const MAX_ALUMNOS = 200;
 const MAX_OBSERVACION = 500;
 const MAX_EFEMERIDES = 31;

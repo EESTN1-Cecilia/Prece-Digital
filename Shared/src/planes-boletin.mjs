@@ -86,6 +86,8 @@ export const PLANES_BOLETIN = {
       ]
     }
   },
+  /* Los laboratorios (talleres) del ciclo superior: en 4° van con el nombre
+     comun, en 5° con II al final y en 6° con III. En el libro matriz van sin numero. */
   5: {
     nombreAnio: "5° Año",
     ciclo: "Ciclo Superior",
@@ -103,12 +105,11 @@ export const PLANES_BOLETIN = {
         "SISTEMAS DIGITALES",
         "BASES DE DATOS",
         "MODELOS Y SISTEMAS",
-        "LABORATORIO DE PROGRAMACIÓN",
-        "LABORATORIO DE REDES INFORMÁTICAS",
-        "LABORATORIO DE DISEÑO WEB",
-        "LABORATORIO DE DISEÑO DE BASES DE DATOS"
+        "LABORATORIO DE PROGRAMACIÓN II",
+        "LABORATORIO DE REDES INFORMÁTICAS II",
+        "LABORATORIO DE DISEÑO WEB II",
+        "LABORATORIO DE DISEÑO DE BASES DE DATOS II"
       ],
-      /* En Informatica los laboratorios se numeran: II en 5°, III en 6°. */
       informatica: [
         "SISTEMAS DIGITALES",
         "TELEINFORMÁTICA",
@@ -129,8 +130,8 @@ export const PLANES_BOLETIN = {
         "SISTEMAS DIGITALES",
         "SISTEMAS DE GESTIÓN Y AUTOGESTIÓN",
         "SEGURIDAD INFORMÁTICA",
-        "LABORATORIO DE PROGRAMACIÓN",
-        "LABORATORIO DE PROCESOS INDUSTRIALES",
+        "LABORATORIO DE PROGRAMACIÓN III",
+        "LABORATORIO DE PROCESOS INDUSTRIALES III",
         "DESARROLLO DE APLICACIONES WEB ESTÁTICAS",
         "DESARROLLO DE APLICACIONES WEB DINÁMICAS"
       ],

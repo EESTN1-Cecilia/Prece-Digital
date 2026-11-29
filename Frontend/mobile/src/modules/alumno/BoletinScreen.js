@@ -3,12 +3,12 @@
    Muestra exactamente lo que cargo el docente; no se inventa ninguna nota. */
 
 import React, { useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { descargarBoletinPdf, imprimirBoletin } from "../../services/boletin-descarga.js";
 import { obtenerBoletin } from "../../services/alumno-api.js";
 import { PORTAL } from "../../theme/tokens.js";
-import { agruparMaterias, esNotaMarcada, estadoMateria, resumenBoletin, TEXTO_SIGLAS } from "../../utils/boletin.js";
+import { agruparMaterias, COLUMNAS_BOLETIN, esNotaMarcada, estadoMateria, resumenBoletin, TEXTO_SIGLAS } from "../../utils/boletin.js";
 import { tonoDeEstado } from "../../utils/alumno-reglas.js";
 import { Aviso, Boton, Cargando, Encabezado, ErrorCarga, Insignia, Pantalla, SelectorCiclo, Vacio, h, useDatos } from "./componentes.js";
 
@@ -39,9 +39,7 @@ function Fila({ materia, par }) {
       h(Text, { style: estilos.materia }, materia.materia),
       materia.docente ? h(Text, { style: estilos.docente }, materia.docente) : null
     ),
-    h(Nota, { resultado: materia.periodos.c1.resultado }),
-    h(Nota, { resultado: materia.periodos.c2.resultado }),
-    h(Nota, { resultado: materia.periodos.final.resultado }),
+    COLUMNAS_BOLETIN.map((columna) => h(Nota, { key: columna.clave, resultado: materia.periodos?.[columna.clave]?.resultado ?? null })),
     h(
       View,
       { style: estilos.colEstado },
@@ -91,25 +89,46 @@ function Documento({ datos }) {
       })
     ),
     materias.length === 0
-      ? h(Vacio, { titulo: "Todavía no hay calificaciones registradas para este ciclo." })
-      : h(
-          View,
-          { style: estilos.tabla },
+      ? h(Vacio, { titulo: "Todavía no hay materias para este ciclo." })
+      : /* Tabla con la estructura oficial; se desliza de costado en pantallas angostas. */
+        h(
+          ScrollView,
+          { horizontal: true, style: estilos.tablaScroll, contentContainerStyle: { flexGrow: 1 } },
           h(
             View,
-            { style: estilos.tablaCabecera },
-            h(Text, { style: [estilos.th, estilos.colMateria, { textAlign: "left" }] }, "Materia"),
-            h(Text, { style: [estilos.th, estilos.colNota] }, "1° C"),
-            h(Text, { style: [estilos.th, estilos.colNota] }, "2° C"),
-            h(Text, { style: [estilos.th, estilos.colNota] }, "Final"),
-            h(Text, { style: [estilos.th, estilos.colEstado] }, "Estado")
-          ),
-          grupos.map((grupo) =>
+            { style: estilos.tabla },
             h(
               View,
-              { key: grupo.titulo },
-              h(View, { style: estilos.seccion }, h(Text, { style: estilos.seccionTexto }, grupo.titulo)),
-              grupo.materias.map((materia, indice) => h(Fila, { key: materia.materiaId, materia, par: indice % 2 === 1 }))
+              { style: estilos.tablaCabecera },
+              h(Text, { style: [estilos.th, estilos.colMateria, { textAlign: "left" }] }, "Materia"),
+              h(
+                View,
+                null,
+                h(
+                  View,
+                  { style: estilos.grupos },
+                  [["1er cuatr.", 1], ["2do cuatrimestre", 2], ["Intensificación", 2]].map(([texto, columnas]) =>
+                    h(Text, { key: texto, style: [estilos.th, estilos.grupo, { width: ANCHO_NOTA * columnas }] }, texto)
+                  )
+                ),
+                h(
+                  View,
+                  { style: { flexDirection: "row" } },
+                  COLUMNAS_BOLETIN.filter((columna) => columna.clave !== "final").map((columna) =>
+                    h(Text, { key: columna.clave, style: [estilos.th, estilos.subcol] }, columna.corta)
+                  )
+                )
+              ),
+              h(Text, { style: [estilos.th, estilos.colNotaTh] }, "Final"),
+              h(Text, { style: [estilos.th, estilos.colEstado] }, "Estado")
+            ),
+            grupos.map((grupo) =>
+              h(
+                View,
+                { key: grupo.titulo },
+                h(View, { style: estilos.seccion }, h(Text, { style: estilos.seccionTexto }, grupo.titulo)),
+                grupo.materias.map((materia, indice) => h(Fila, { key: materia.materiaId, materia, par: indice % 2 === 1 }))
+              )
             )
           )
         ),
@@ -119,7 +138,7 @@ function Documento({ datos }) {
       h(Text, { style: estilos.bloqueTitulo }, "Inasistencias"),
       h(Text, { style: estilos.bloqueTexto }, `${inasistencias.ausentes} ausente(s) de jornada completa: ${inasistencias.ausentesJustificados} justificada(s), ${inasistencias.ausentesInjustificados} injustificada(s).`),
       inasistencias.llegadasTarde || inasistencias.ausentesParciales
-        ? h(Text, { style: estilos.bloqueTexto }, `Llegadas tarde: ${inasistencias.llegadasTarde}. Retiros anticipados: ${inasistencias.ausentesParciales}.`)
+        ? h(Text, { style: estilos.bloqueTexto }, `Llegadas tarde: ${inasistencias.llegadasTarde}. Medias faltas (AT o retiro): ${inasistencias.ausentesParciales}.`)
         : null
     ),
     h(
@@ -174,6 +193,8 @@ export default function BoletinScreen() {
   );
 }
 
+const ANCHO_NOTA = 44;
+
 const W = { bordo: "#591c23", bordo2: "#7a2530", titulo: "#1d2a44", etiqueta: "#6b7a93", gris: "#8c8c8c", linea: "#e3dfdf", fondo: "#faf8f8", rosa: "#d79aa1" };
 
 const estilos = StyleSheet.create({
@@ -193,15 +214,20 @@ const estilos = StyleSheet.create({
   resumenAncho: { flexBasis: "100%", flexDirection: "row", justifyContent: "center" },
   resumenValor: { fontSize: 24, fontWeight: "800", color: W.bordo2 },
   resumenEtiqueta: { fontSize: 13, color: W.gris, textAlign: "center" },
-  tabla: { margin: 14, borderColor: W.linea, borderWidth: 1, borderRadius: 10, overflow: "hidden" },
-  tablaCabecera: { flexDirection: "row", alignItems: "center", backgroundColor: W.bordo, paddingVertical: 8 },
+  tablaScroll: { margin: 14 },
+  tabla: { minWidth: 470, flexGrow: 1, borderColor: W.linea, borderWidth: 1, borderRadius: 10, overflow: "hidden" },
+  tablaCabecera: { flexDirection: "row", alignItems: "center", backgroundColor: W.bordo, paddingVertical: 6 },
+  grupos: { flexDirection: "row", borderBottomColor: W.rosa, borderBottomWidth: 1, paddingBottom: 3, marginBottom: 3 },
+  grupo: { fontSize: 9.5 },
+  subcol: { width: ANCHO_NOTA, fontSize: 8.5 },
+  colNotaTh: { width: ANCHO_NOTA },
   th: { fontSize: 11, fontWeight: "800", color: PORTAL.blanco, textAlign: "center" },
   seccion: { backgroundColor: "#f6eced", paddingVertical: 6, paddingHorizontal: 10, borderTopColor: W.linea, borderTopWidth: 1 },
   seccionTexto: { fontSize: 11, fontWeight: "800", letterSpacing: 0.4, color: W.bordo2 },
   fila: { flexDirection: "row", alignItems: "center", borderTopColor: W.linea, borderTopWidth: 1, minHeight: 46 },
   filaPar: { backgroundColor: W.fondo },
-  colMateria: { flex: 1, paddingHorizontal: 8, paddingVertical: 6, gap: 1 },
-  colNota: { width: 38, alignSelf: "stretch", alignItems: "center", justifyContent: "center", borderLeftColor: W.linea, borderLeftWidth: 1 },
+  colMateria: { flex: 1, minWidth: 120, paddingHorizontal: 8, paddingVertical: 6, gap: 1 },
+  colNota: { width: ANCHO_NOTA, alignSelf: "stretch", alignItems: "center", justifyContent: "center", borderLeftColor: W.linea, borderLeftWidth: 1 },
   colEstado: { width: 92, alignSelf: "stretch", justifyContent: "center", alignItems: "flex-start", gap: 2, paddingHorizontal: 6, paddingVertical: 4, borderLeftColor: W.linea, borderLeftWidth: 1 },
   materia: { fontSize: 13, fontWeight: "800", color: W.titulo },
   docente: { fontSize: 10.5, color: W.gris },

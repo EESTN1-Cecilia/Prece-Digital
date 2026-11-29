@@ -53,7 +53,7 @@ test("lo que se guarda lleva solo las notas editables, sin promedios calculados"
   b.notas.HISTORIA = recalcularNota({ ...b.notas.HISTORIA, informe1: "6", informe2: "6" });
   b.inasistencias = "4";
   const cuerpo = cuerpoParaGuardar(b);
-  assert.deepEqual(cuerpo.notas.HISTORIA, { informe1: "6", informe2: "6", diciembre: "", febrero: "" });
+  assert.deepEqual(cuerpo.notas.HISTORIA, { informe1: "6", informe2: "6", intensificacion1: "", diciembre: "", febrero: "" });
   assert.equal(cuerpo.inasistencias, "4");
   assert.deepEqual(cuerpo.libroFolio, { libro: "2026", folio: "07" });
   assert.equal(cuerpo.pendientes.length, 4);
@@ -105,4 +105,10 @@ test("agruparMaterias unifica alias y calcula la calificacion final a partir de 
   assert.equal(grupos[0].materias[0].periodos.c1.resultado.valor, "9");
   assert.equal(grupos[0].materias[0].periodos.c2.resultado.valor, "8");
   assert.equal(grupos[0].materias[0].periodos.final.resultado.valor, "8.5");
+});
+
+test("la intensificacion del 1er cuatrimestre reemplaza al 1er informe en el promedio", () => {
+  const nota = recalcularNota({ informe1: "5", informe2: "8", intensificacion1: "6", diciembre: "", febrero: "" });
+  assert.equal(nota.promedioAnual, "7");
+  assert.equal(nota.definitiva, "7");
 });

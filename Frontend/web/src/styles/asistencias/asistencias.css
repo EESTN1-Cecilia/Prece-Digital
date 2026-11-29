@@ -673,6 +673,13 @@
   color: #b45309 !important;
 }
 
+/* AT: ausente en taller (media falta) */
+.cell-ausente-taller {
+  background: #fff1f2 !important;
+  color: #9f1239 !important;
+  font-size: 0.85em;
+}
+
 .cell-inactivo,
 .is-inactive-cell {
   background: #f1f5f9 !important;

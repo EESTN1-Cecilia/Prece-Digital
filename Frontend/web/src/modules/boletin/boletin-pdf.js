@@ -52,11 +52,21 @@ class Documento {
   rect(x, y, w, alto, c) {
     this.ops.push(`${color(c)} rg ${num(x)} ${num(ALTO - y - alto)} ${num(w)} ${num(alto)} re f`);
   }
+  /* Con `w` y alineado a la izquierda, el texto que no entra se achica hasta 6,5 y despues se recorta con "...". */
   texto(valor, x, y, tamano, { negrita = false, c = OSCURO, alinear = "izq", w = 0 } = {}) {
+    let t = String(valor ?? "");
+    let tam = tamano;
+    if (w && alinear === "izq") {
+      while (tam > 6.5 && ancho(t, tam, negrita) > w) tam = +(tam - 0.25).toFixed(2);
+      if (ancho(t, tam, negrita) > w) {
+        while (t.length > 1 && ancho(`${t}...`, tam, negrita) > w) t = t.slice(0, -1);
+        t = `${t.trimEnd()}...`;
+      }
+    }
     let px = x;
-    if (alinear === "centro") px = x + (w - ancho(valor, tamano, negrita)) / 2;
-    if (alinear === "der") px = x + w - ancho(valor, tamano, negrita);
-    this.ops.push(`BT /${negrita ? "F2" : "F1"} ${tamano} Tf ${color(c)} rg ${num(px)} ${num(ALTO - y)} Td (${cadena(valor)}) Tj ET`);
+    if (alinear === "centro") px = x + (w - ancho(t, tam, negrita)) / 2;
+    if (alinear === "der") px = x + w - ancho(t, tam, negrita);
+    this.ops.push(`BT /${negrita ? "F2" : "F1"} ${tam} Tf ${color(c)} rg ${num(px)} ${num(ALTO - y)} Td (${cadena(t)}) Tj ET`);
   }
   imagen(x, y, w, alto, nombre = "Im1", transparencia = "") {
     this.ops.push(`q ${transparencia} ${num(w)} 0 0 ${num(alto)} ${num(x)} ${num(ALTO - y - alto)} cm /${nombre} Do Q`);
@@ -79,7 +89,10 @@ function celdaNota(doc, resultado, x, y, w) {
 function dibujarBoletin(doc, datos, logo) {
   const { alumno, materias, inasistencias, materiasPendientes, cicloLectivo, criterio } = datos;
   const CW = ANCHO - M * 2;
-  const COL = { materia: M, c1: M + 215, c2: M + 270, final: M + 325, estado: M + 385 };
+  /* Columnas como el boletin oficial: 1er C | 2do C + Intensif. 1er C | Diciembre + Febrero | Final. */
+  const AN = 41;
+  const X0 = M + 170;
+  const COL = { materia: M, c1: X0, c2: X0 + AN, i1: X0 + AN * 2, diciembre: X0 + AN * 3, febrero: X0 + AN * 4, final: X0 + AN * 5, estado: X0 + AN * 6 };
   const LIMITE = ALTO - 62;
   const LINEA = [0.85, 0.78, 0.79];
 
@@ -124,7 +137,7 @@ function dibujarBoletin(doc, datos, logo) {
   const mitad = (CW - 14) / 2;
   const bloqueInasistencias = [
     `${inasistencias.ausentes} ausente(s) de jornada completa: ${inasistencias.ausentesJustificados} justificada(s), ${inasistencias.ausentesInjustificados} injustificada(s).`,
-    ...(inasistencias.llegadasTarde || inasistencias.ausentesParciales ? [`Llegadas tarde: ${inasistencias.llegadasTarde}. Retiros anticipados: ${inasistencias.ausentesParciales}.`] : [])
+    ...(inasistencias.llegadasTarde || inasistencias.ausentesParciales ? [`Llegadas tarde: ${inasistencias.llegadasTarde}. Medias faltas (AT o retiro): ${inasistencias.ausentesParciales}.`] : [])
   ].flatMap((parrafo) => envolver(parrafo, mitad - 28, 9.5));
   const bloquePendientes = materiasPendientes.length
     ? materiasPendientes.flatMap((previa) => envolver(`• ${previa.materia} — ciclo ${previa.anioCursada}${previa.cursoOrigen?.etiqueta ? ` (${previa.cursoOrigen.etiqueta})` : ""}`, mitad - 28, 9.5))
@@ -134,22 +147,30 @@ function dibujarBoletin(doc, datos, logo) {
   const RESERVA = 18 + altoPie + 14 + parrafo.length * 11 + 44 + 14; // pie + criterio + firmas
   const grupos = agruparMaterias(datos);
   const ALTO_SECCION = 18;
-  const altoFila = materias.length ? Math.max(21, Math.min(34, (LIMITE - 24 - y - RESERVA - grupos.length * ALTO_SECCION) / materias.length)) : 32;
+  const altoFila = materias.length ? Math.max(19, Math.min(34, (LIMITE - 36 - y - RESERVA - grupos.length * ALTO_SECCION) / materias.length)) : 32;
   const filas = grupos.flatMap((grupo) => [{ seccion: grupo.titulo }, ...grupo.materias.map((materia) => ({ materia }))]);
 
-  const columnas = [COL.c1, COL.c2, COL.final, COL.estado];
+  const columnas = [COL.c1, COL.c2, COL.i1, COL.diciembre, COL.febrero, COL.final, COL.estado];
   const encabezadoTabla = () => {
-    doc.rect(M, y, CW, 24, BORDO);
-    doc.texto("Materia", COL.materia + 10, y + 16, 9.5, { negrita: true, c: BLANCO });
-    doc.texto("1° C", COL.c1, y + 16, 9.5, { negrita: true, c: BLANCO, alinear: "centro", w: 55 });
-    doc.texto("2° C", COL.c2, y + 16, 9.5, { negrita: true, c: BLANCO, alinear: "centro", w: 55 });
-    doc.texto("Final", COL.final, y + 16, 9.5, { negrita: true, c: BLANCO, alinear: "centro", w: 60 });
-    doc.texto("Estado", COL.estado + 10, y + 16, 9.5, { negrita: true, c: BLANCO });
-    y += 24;
+    doc.rect(M, y, CW, 36, BORDO);
+    doc.texto("Materia", COL.materia + 10, y + 22, 9.5, { negrita: true, c: BLANCO });
+    /* Fila de arriba: grupos */
+    [["1er cuatr.", COL.c1, AN, 6.5], ["2do cuatrimestre", COL.c2, AN * 2, 7.5], ["Intensificación", COL.diciembre, AN * 2, 7.5]].forEach(([texto, x, w, tam]) =>
+      doc.texto(texto, x, y + 12, tam, { negrita: true, c: BLANCO, alinear: "centro", w })
+    );
+    doc.texto("Final", COL.final, y + 22, 9, { negrita: true, c: BLANCO, alinear: "centro", w: AN });
+    doc.linea(COL.c1, y + 17, COL.final, y + 17, [0.84, 0.6, 0.63]);
+    /* Fila de abajo: columnas */
+    [["Calif. 1er C", COL.c1], ["Calif. 2do C", COL.c2], ["Intens. 1er C", COL.i1], ["Diciembre", COL.diciembre], ["Febrero", COL.febrero]].forEach(([texto, x]) =>
+      doc.texto(texto, x, y + 29, 6.5, { negrita: true, c: BLANCO, alinear: "centro", w: AN })
+    );
+    doc.texto("Estado", COL.estado + 8, y + 22, 9.5, { negrita: true, c: BLANCO });
+    y += 36;
   };
   const cuadricula = (desde, alto) => {
     doc.marco(M, desde, CW, alto, LINEA);
-    columnas.forEach((x) => doc.linea(x, desde, x, desde + alto, LINEA));
+    /* Dentro de un grupo (2do cuatrimestre, Intensificacion) la linea arranca debajo del titulo del grupo. */
+    columnas.forEach((x) => doc.linea(x, x === COL.i1 || x === COL.febrero ? desde + 17 : desde, x, desde + alto, LINEA));
   };
   let inicioTabla = y;
   encabezadoTabla();
@@ -182,14 +203,12 @@ function dibujarBoletin(doc, datos, logo) {
     }
     if (indice % 2 === 0) doc.rect(M, y, CW, alto, [0.985, 0.972, 0.973]);
     const base = y + (compacta ? altoFila / 2 + 3.5 : 17);
-    doc.texto(materia.materia, COL.materia + 10, base, 10.5, { negrita: true });
-    if (materia.docente && !compacta) doc.texto(materia.docente, COL.materia + 10, base + 11, 8, { c: GRIS });
-    celdaNota(doc, materia.periodos.c1.resultado, COL.c1, base, 55);
-    celdaNota(doc, materia.periodos.c2.resultado, COL.c2, base, 55);
-    celdaNota(doc, materia.periodos.final.resultado, COL.final, base, 60);
+    doc.texto(materia.materia, COL.materia + 10, base, 9, { negrita: true, w: 155 });
+    if (materia.docente && !compacta) doc.texto(materia.docente, COL.materia + 10, base + 11, 7.5, { c: GRIS, w: 155 });
+    ["c1", "c2", "i1", "diciembre", "febrero", "final"].forEach((clave) => celdaNota(doc, materia.periodos?.[clave]?.resultado ?? null, COL[clave], base, AN));
     const marca = COLOR_ESTADO[materia.estadoActual];
-    doc.texto(materia.estadoActualEtiqueta ?? "", COL.estado + 10, base, 9.5, { negrita: true, c: marca?.texto ?? OSCURO });
-    if (situacion && !compacta) doc.texto(situacion, COL.estado + 10, base + 11, 8, { c: GRIS });
+    doc.texto(materia.estadoActualEtiqueta ?? "", COL.estado + 8, base, 8.5, { negrita: true, c: marca?.texto ?? OSCURO, w: CW - (COL.estado - M) - 10 });
+    if (situacion && !compacta) doc.texto(situacion, COL.estado + 8, base + 11, 7.5, { c: GRIS, w: CW - (COL.estado - M) - 10 });
     doc.linea(M, y + alto, M + CW, y + alto, LINEA);
     y += alto;
   });
