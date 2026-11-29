@@ -29,9 +29,17 @@ const num = (v) => Number(v.toFixed(2));
 const col = (c) => c.map(num).join(" ");
 
 /* Columnas: x relativo al margen izquierdo. El nombre toma el ancho sobrante. */
-const FIJAS = { nro: 20, parc: 38, val: 28, calif: 30, inas: 22, int: 34, final: 36 };
-const NOMBRE = CW - (FIJAS.nro + (FIJAS.parc + FIJAS.val + FIJAS.calif + FIJAS.inas) * 2 + FIJAS.int * 2 + FIJAS.final);
-const ANCHOS = [FIJAS.nro, NOMBRE, FIJAS.parc, FIJAS.val, FIJAS.calif, FIJAS.inas, FIJAS.parc, FIJAS.val, FIJAS.calif, FIJAS.inas, FIJAS.int, FIJAS.int, FIJAS.final];
+const FIJAS = { num: 18, parc: 44, val: 26, inas: 21, calif: 28, int: 30, final: 34 };
+const ANCHO_DE = (c) => FIJAS[c.id] ?? FIJAS[c.id.replace(/\d$/, "")] ?? (c.id === "int1" || c.id === "dic" || c.id === "feb" ? FIJAS.int : 0);
+const FIJO_TOTAL = COLUMNAS.filter((c) => c.id !== "alumno").reduce((s, c) => s + ANCHO_DE(c), 0);
+const ANCHOS = COLUMNAS.map((c) => (c.id === "alumno" ? CW - FIJO_TOTAL : ANCHO_DE(c)));
+const I = (id) => COLUMNAS.findIndex((c) => c.id === id);
+const I_FINAL = I("final");
+/* Columna que no es la primera de su grupo: su linea arranca debajo del titulo del grupo. */
+const INTERNAS = new Set(COLUMNAS.map((c, i) => (c.grupo && COLUMNAS[i - 1]?.grupo === c.grupo ? i : -1)).filter((i) => i >= 0));
+/* Primera columna de cada periodo: linea mas marcada. */
+const SEPARADORES = [I("alumno"), ...GRUPOS.map((g) => COLUMNAS.findIndex((c) => c.grupo === g.id)), I_FINAL];
+const NOTAS = new Set(COLUMNAS.map((c, i) => (c.nota ? i : -1)).filter((i) => i >= 0));
 const X = ANCHOS.reduce((acc, w, i) => (acc.push(i ? acc[i - 1] + ANCHOS[i - 1] : M), acc), []);
 const FIN = M + CW;
 
@@ -94,12 +102,12 @@ function encabezadoTabla(doc, y) {
   });
   doc.texto(COLUMNAS[0].titulo, X[0], y + 20, 7.5, { negrita: true, c: BLANCO, alinear: "centro", w: ANCHOS[0], minimo: 5 });
   doc.texto(COLUMNAS[1].titulo, X[1] + 6, y + 20, 8, { negrita: true, c: BLANCO });
-  doc.texto("CALIF.", X[12], y + 14, 7, { negrita: true, c: BLANCO, alinear: "centro", w: ANCHOS[12] });
-  doc.texto("FINAL", X[12], y + 24, 7, { negrita: true, c: BLANCO, alinear: "centro", w: ANCHOS[12] });
+  doc.texto("CALIF.", X[I_FINAL], y + 14, 7, { negrita: true, c: BLANCO, alinear: "centro", w: ANCHOS[I_FINAL] });
+  doc.texto("FINAL", X[I_FINAL], y + 24, 7, { negrita: true, c: BLANCO, alinear: "centro", w: ANCHOS[I_FINAL] });
   // Divisiones verticales del encabezado
   X.slice(1).forEach((x, k) => {
     const i = k + 1;
-    const interno = i === 3 || i === 4 || i === 5 || i === 7 || i === 8 || i === 9 || i === 11;
+    const interno = INTERNAS.has(i);
     doc.linea(x, interno ? y + ALTO_ENC : y, x, y + alto, [0.85, 0.7, 0.72], 0.5);
   });
   return y + alto;
@@ -110,7 +118,7 @@ function marcoTabla(doc, desde, hasta) {
   const alto = hasta - desde;
   if (alto <= 0) return;
   X.slice(1).forEach((x) => doc.linea(x, desde, x, hasta, TENUE, 0.4));
-  [1, 6, 10, 12].forEach((i) => doc.linea(X[i], desde, X[i], hasta, LINEA, 0.8)); // separa los periodos
+  SEPARADORES.slice(1).forEach((i) => doc.linea(X[i], desde, X[i], hasta, LINEA, 0.8)); // separa los periodos
   doc.marco(M, desde, CW, alto, LINEA, 0.8);
 }
 
@@ -158,7 +166,7 @@ const ROJO = [0.7, 0.1, 0.1];
 /* Valoracion y calificacion de cada cuatrimestre: verde si aprueba, rojo si desaprueba. */
 function colorCelda(i, texto, estado1, estado2) {
   if (texto === "-") return GRIS;
-  const estado = i === 3 || i === 4 ? estado1 : i === 7 || i === 8 ? estado2 : null;
+  const estado = i === I("val1") || i === I("calif1") ? estado1 : i === I("val2") || i === I("calif2") ? estado2 : null;
   return estado === "aprobado" ? VERDE : estado === "desaprobado" ? ROJO : OSCURO;
 }
 
@@ -233,8 +241,8 @@ export async function generarPlanillaPdf(d) {
     const estado2 = estadoCuatrimestre(e.v2, e.c2);
     celdas.forEach((t, i) => {
       const esNombre = i === 1;
-      const final = i === 12;
-      const nota = [4, 8, 12].includes(i);
+      const final = i === I_FINAL;
+      const nota = NOTAS.has(i);
       doc.texto(t, esNombre ? X[i] + 4 : X[i], y + ALTO_FILA / 2 + tamFila * 0.35, tamFila, {
         negrita: final || nota,
         alinear: esNombre ? "izq" : "centro",

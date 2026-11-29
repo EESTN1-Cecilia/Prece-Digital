@@ -356,8 +356,10 @@ export function StudentAcademicTab({ situacionAcademica = {}, materias = [], onO
                   h("th", null, "Docente"),
                   h("th", { className: "text-center" }, "1° Cuatr."),
                   h("th", { className: "text-center" }, "2° Cuatr."),
-                  h("th", { className: "text-center" }, "Promedio"),
-                  h("th", { className: "text-center" }, "Definitiva"),
+                  h("th", { className: "text-center" }, "Int. 1° Cuatr."),
+                  h("th", { className: "text-center" }, "Diciembre"),
+                  h("th", { className: "text-center" }, "Febrero"),
+                  h("th", { className: "text-center" }, "Final"),
                   h("th", { className: "text-center" }, "Estado"),
                   h("th", null, "Instancias / Obs.")
                 )
@@ -376,26 +378,14 @@ export function StudentAcademicTab({ situacionAcademica = {}, materias = [], onO
                       h("span", { className: "materia-curso-sub" }, `${mat.curso || ""} ${mat.division ? `Div. ${mat.division}` : ""}`)
                     ),
                     h("td", { className: "text-muted" }, mat.docente || "A designar"),
-                    h(
-                      "td",
-                      { className: "text-center font-mono" },
-                      mat.calificaciones?.primerCuatrimestre !== null && mat.calificaciones?.primerCuatrimestre !== undefined
-                        ? h("span", { className: "grade-cell" }, String(mat.calificaciones.primerCuatrimestre))
-                        : "—"
-                    ),
-                    h(
-                      "td",
-                      { className: "text-center font-mono" },
-                      mat.calificaciones?.segundoCuatrimestre !== null && mat.calificaciones?.segundoCuatrimestre !== undefined
-                        ? h("span", { className: "grade-cell" }, String(mat.calificaciones.segundoCuatrimestre))
-                        : "—"
-                    ),
-                    h(
-                      "td",
-                      { className: "text-center font-mono font-semibold" },
-                      mat.promedio !== null && mat.promedio !== undefined
-                        ? h("span", { className: `grade-badge ${mat.promedio >= 7 ? "grade-pass" : "grade-warn"}` }, mat.promedio.toFixed(1))
-                        : "—"
+                    ...["primerCuatrimestre", "segundoCuatrimestre", "intensificacion1", "diciembre", "febrero"].map((campo) =>
+                      h(
+                        "td",
+                        { key: campo, className: "text-center font-mono" },
+                        mat.calificaciones?.[campo] !== null && mat.calificaciones?.[campo] !== undefined
+                          ? h("span", { className: "grade-cell" }, String(mat.calificaciones[campo]))
+                          : "—"
+                      )
                     ),
                     h(
                       "td",

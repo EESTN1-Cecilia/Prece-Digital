@@ -32,8 +32,8 @@ export const CAMPOS = {
 /* Detalle de la planilla (parciales, valoracion e inasistencias) que pertenece
    a cada cuatrimestre: si el periodo esta bloqueado se conserva lo guardado. */
 const DETALLE_POR_CAMPO = {
-  informe1: ["p1", "p2", "v1", "f1"],
-  informe2: ["p3", "p4", "v2", "f2"]
+  informe1: ["p1", "p2", "p5", "v1", "f1"],
+  informe2: ["p3", "p4", "p6", "v2", "f2"]
 };
 
 const VACIO = new Set(["", "-", "—"]);
