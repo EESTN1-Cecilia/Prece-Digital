@@ -272,14 +272,14 @@ export const AsistenciasService = {
       for (const [orden, dias] of Object.entries(planilla.registros)) {
         registros[orden] = { ...dias };
         for (const dia of Object.keys(dias)) {
-          if (["A", "J", "T"].includes(registros[orden][dia])) registros[orden][dia] = "P";
+          if (["A", "J", "T", "AT"].includes(registros[orden][dia])) registros[orden][dia] = "P";
         }
       }
       for (const reg of inasistencias) {
         const orden = ordenPorAlumno.get(reg.alumnoId);
         const dia = Number(String(reg.fecha).slice(8, 10));
         if (!orden || !dia) continue;
-        registros[orden][dia] = reg.tipo === "tarde" ? "T" : reg.justificada ? "J" : "A";
+        registros[orden][dia] = reg.tipo === "tarde" ? "T" : reg.tipo === "media_falta" ? "AT" : reg.justificada ? "J" : "A";
       }
       return { ...planilla, registros };
     } catch {
@@ -298,7 +298,8 @@ export const AsistenciasService = {
 
   /**
    * Envia al backend las diferencias de la planilla del preceptor: altas,
-   * cambios y bajas de ausentes (A), justificadas (J) y tardes (T). Asi el alumno
+   * cambios y bajas de ausentes (A), justificadas (J), tardes (T) y ausentes en
+   * taller (AT, media falta). Asi el alumno
    * las ve en su portal. Devuelve cuantas operaciones fallaron.
    */
   async _sincronizarInasistencias(planilla) {
@@ -315,7 +316,7 @@ export const AsistenciasService = {
         const codigo = dias[dia] ?? "P";
         const fecha = `${planilla.anio}-${mm}-${String(dia).padStart(2, "0")}`;
         const actual = porClave.get(`${alumno.id}|${fecha}`);
-        const marcada = ["A", "J", "T"].includes(codigo);
+        const marcada = ["A", "J", "T", "AT"].includes(codigo);
 
         if (!marcada) {
           if (actual) {
@@ -330,7 +331,7 @@ export const AsistenciasService = {
         }
 
         const cuerpo = {
-          tipo: codigo === "T" ? "tarde" : "ausente",
+          tipo: codigo === "T" ? "tarde" : codigo === "AT" ? "media_falta" : "ausente",
           justificada: codigo === "J",
           ...(codigo === "J" ? { motivo: "Justificada por preceptoría" } : {})
         };
@@ -467,7 +468,7 @@ export function calcularMetricasPlanilla(planilla) {
           totalPresentes += 1;
         } else if (val === "A" || val === "J") {
           totalAusentes += 1;
-        } else if (val === "T") {
+        } else if (val === "T" || val === "AT") {
           totalPresentes += 0.5;
           totalAusentes += 0.5;
         } else if (val !== "—") {

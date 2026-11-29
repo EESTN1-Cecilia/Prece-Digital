@@ -16,7 +16,8 @@ const ESTADOS_ASISTENCIA = {
   P: { label: "Presente", clase: "cell-presente" },
   A: { label: "Ausente", clase: "cell-ausente" },
   J: { label: "Justificada", clase: "cell-justificada" },
-  T: { label: "Tarde / Media falta", clase: "cell-tarde" },
+  T: { label: "Llegada tarde", clase: "cell-tarde" },
+  AT: { label: "Ausente en taller (media falta)", clase: "cell-ausente-taller" },
   "—": { label: "Sin clase / Feriado", clase: "cell-inactivo" }
 };
 
@@ -481,7 +482,8 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
     if (actual === "P") siguiente = "A";
     else if (actual === "A") siguiente = "J";
     else if (actual === "J") siguiente = "T";
-    else if (actual === "T") siguiente = "P";
+    else if (actual === "T") siguiente = "AT";
+    else if (actual === "AT") siguiente = "P";
 
     setPlanilla((prev) => ({
       ...prev,
@@ -639,8 +641,8 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
       if (valor === "P") presentes++;
       else if (valor === "A") ausentesInjust++;
       else if (valor === "J") ausentesJust++;
-      else if (valor === "T") {
-        tardes++;
+      else if (valor === "T" || valor === "AT") {
+        if (valor === "T") tardes++;
         presentes += 0.5;
         ausentesInjust += 0.5;
       }
@@ -692,7 +694,7 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
         const val = planilla.registros?.[al.orden]?.[d.numero];
         if (val === "P") vP++;
         else if (val === "A" || val === "J") vA++;
-        else if (val === "T") {
+        else if (val === "T" || val === "AT") {
           vP += 0.5;
           vA += 0.5;
         }
@@ -702,7 +704,7 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
         const val = planilla.registros?.[al.orden]?.[d.numero];
         if (val === "P") mP++;
         else if (val === "A" || val === "J") mA++;
-        else if (val === "T") {
+        else if (val === "T" || val === "AT") {
           mP += 0.5;
           mA += 0.5;
         }

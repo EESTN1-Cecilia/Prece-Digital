@@ -4,6 +4,7 @@
    personal (GET /boletin-oficial y GET /alumnos/:id/boletin). */
 
 import assert from "node:assert/strict";
+import { claveMateria } from "../../Shared/src/planes-boletin.mjs";
 import test, { after, before, beforeEach } from "node:test";
 import { createApp } from "../src/app.mjs";
 import { apiRoutes } from "../routes/index.mjs";
@@ -50,7 +51,8 @@ async function portalDe(dni) {
   return token;
 }
 
-const materia = (boletin, nombre) => boletin.materias.find((item) => item.materia.toLowerCase() === nombre.toLowerCase());
+/* El boletin del alumno usa el nombre del plan ("MATEMÁTICA" para "Matematicas"). */
+const materia = (boletin, nombre) => boletin.materias.find((item) => claveMateria(item.materia) === claveMateria(nombre));
 
 test("la nota que carga el personal en el boletin oficial aparece en el portal del alumno", async () => {
   const admin = await login("admin@prece.local", "Admin123!");
@@ -72,7 +74,7 @@ test("el personal lee de vuelta las mismas notas en formato de planilla", async 
   const admin = await login("admin@prece.local", "Admin123!");
   await pedir("/api/v1/boletin-oficial/alumnos/alu-1", { metodo: "PUT", token: admin, cuerpo: { anio: CICLO, notas: { "Historia": { informe1: "9", diciembre: "7", febrero: "8" } } } });
   const { cuerpo } = await pedir(`/api/v1/boletin-oficial/alumnos/alu-1?anio=${CICLO}`, { token: admin });
-  assert.deepEqual(cuerpo.data.notas["Historia"], { informe1: "9", informe2: "", diciembre: "7", febrero: "8" });
+  assert.deepEqual(cuerpo.data.notas["Historia"], { informe1: "9", informe2: "", intensificacion1: "", diciembre: "7", febrero: "8" });
 
   const lote = await pedir(`/api/v1/boletin-oficial/alumnos?ids=alu-1,alu-5&anio=${CICLO}`, { token: admin });
   assert.deepEqual(Object.keys(lote.cuerpo.data.alumnos).sort(), ["alu-1", "alu-5"]);
@@ -94,7 +96,8 @@ test("corregir o borrar una nota se refleja en el portal", async () => {
 
   await put({ "Ciencias naturales": { informe1: "" } });
   portal = (await pedir("/api/v1/alumno/boletin", { token })).cuerpo.data;
-  assert.equal(materia(portal, "Ciencias naturales"), undefined);
+  /* La materia sigue en el boletin (es del plan del curso) pero sin nota. */
+  assert.equal(materia(portal, "Ciencias naturales").periodos.c1.resultado, null);
 });
 
 test("un valor invalido se rechaza completo y no guarda nada", async () => {
@@ -192,4 +195,36 @@ test("el docente guarda desde la planilla en sus cursos asignados (1° 1° y 2°
     }
   });
   assert.equal(g2.status, 200, JSON.stringify(g2.cuerpo));
+});
+
+test("el boletin del alumno trae todas las materias del curso y la estructura de columnas", async () => {
+  const admin = await login("admin@prece.local", "Admin123!");
+  const guardado = await pedir("/api/v1/boletin-oficial/alumnos/alu-1", {
+    metodo: "PUT", token: admin,
+    cuerpo: { anio: CICLO, notas: { "Geografía": { informe1: "5", informe2: "8", intensificacion1: "6" }, "Química": { informe1: "4", informe2: "5", diciembre: "4" } } }
+  });
+  assert.equal(guardado.status, 200, JSON.stringify(guardado.cuerpo));
+  assert.equal(guardado.cuerpo.data.notas["Geografía"].intensificacion1, "6");
+
+  const token = await portalDe("40123456");
+  const portal = (await pedir("/api/v1/alumno/boletin", { token })).cuerpo.data;
+  assert.deepEqual(portal.periodos.map((periodo) => periodo.clave), ["c1", "c2", "i1", "diciembre", "febrero", "final"]);
+  assert.deepEqual([...new Set(portal.periodos.map((periodo) => periodo.grupo))], ["1er cuatrimestre", "2do cuatrimestre", "Intensificación", "Final"]);
+
+  /* Materias del plan sin nota tambien estan, listas para completarse. */
+  const vacias = portal.materias.filter((item) => item.materiaId.startsWith("plan:"));
+  assert.ok(vacias.length > 0);
+  assert.ok(vacias.every((item) => item.periodos.c1.resultado === null && item.periodos.final.resultado === null));
+
+  const geo = materia(portal, "Geografía");
+  assert.equal(geo.periodos.c1.resultado.estado, "debajo_de_6", "5 en el 1er cuatrimestre desaprueba");
+  assert.equal(geo.periodos.i1.resultado.valor, "6");
+  assert.equal(geo.periodos.i1.resultado.estado, "aprobada", "en intensificacion se aprueba con 4");
+  assert.equal(geo.periodos.c2.resultado.valor, "8", "la intensificacion no pisa la nota del 2do cuatrimestre");
+  assert.equal(geo.periodos.final.resultado.valor, "7", "final = promedio de la intensificacion (6) y el 2do (8)");
+
+  const qui = materia(portal, "Química");
+  assert.equal(qui.periodos.diciembre.resultado.valor, "4");
+  assert.equal(qui.periodos.final.resultado.valor, "4");
+  assert.equal(qui.periodos.final.resultado.estado, "aprobada");
 });

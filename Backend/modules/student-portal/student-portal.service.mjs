@@ -26,7 +26,8 @@ import {
   etiquetaEstado,
   ultimaCalificacion
 } from "./catalogo.mjs";
-import { interpretarValor } from "../grades/catalogo.mjs";
+import { columnaBoletin, esIntensificacion, interpretarValor } from "../grades/catalogo.mjs";
+import { PLANES_BOLETIN, claveMateria } from "../../../Shared/src/planes-boletin.mjs";
 import { ESTADOS_MATERIA, TIPOS_SITUACION } from "../academic-records/catalogo.mjs";
 import { errorDeValidacion } from "../../utils/api-error.mjs";
 
@@ -190,6 +191,9 @@ export function armarAsistencias(alumno, { inasistencias = [], registros = [] },
       ausentesInjustificados: ausentes.injustificadas,
       ausentesPendientes: ausentes.pendientes,
       ausentesParciales: porTipo[TIPOS_ASISTENCIA.parcial.valor].total,
+      /* Faltas que computan: cada ausente completo vale 1 y cada media falta (AT
+         o retiro) 0,5. Las llegadas tarde se informan aparte. */
+      faltasComputadas: ausentes.total + porTipo[TIPOS_ASISTENCIA.parcial.valor].total * 0.5,
       llegadasTarde: porTipo[TIPOS_ASISTENCIA.tarde.valor].total,
       /* El backend solo registra ausencias, tardes y retiros: no hay registro de
          presentes del que contar, asi que no se informa un numero estimado. */
@@ -214,7 +218,7 @@ function vistaCalificacion(calificacion) {
     valor: calificacion.valor,
     nota: info?.nota ?? null,
     concepto: info?.concepto ?? null,
-    estado: clasificarValor(calificacion.valor),
+    estado: clasificarValor(calificacion.valor, { intensificacion: esIntensificacion(calificacion) }),
     docente: nombreDocente(calificacion.docenteId),
     observaciones: calificacion.observaciones ?? null
   };
@@ -269,19 +273,24 @@ export function armarCalificaciones(alumno, { calificaciones = [], situaciones =
     const periodos = {};
 
     for (const periodo of PERIODOS_BOLETIN) {
-      const delPeriodo = lista.filter((calificacion) => (calificacion.cuatrimestre ?? null) === periodo.cuatrimestre);
+      const columna = periodo.clave === "final" ? "anual" : periodo.clave;
+      const delPeriodo = lista.filter((calificacion) => columnaBoletin(calificacion) === columna);
       const resultado = ultimaCalificacion(delPeriodo);
 
       periodos[periodo.clave] = {
         etiqueta: periodo.etiqueta,
+        grupo: periodo.grupo,
         resultado: resultado ? vistaCalificacion(resultado) : null,
         evaluaciones: delPeriodo.sort((a, b) => (a.fecha < b.fecha ? -1 : 1)).map(vistaCalificacion)
       };
-
     }
 
-    /* El final (registro anual) manda sobre los cuatrimestres; si no hay, el 2° y despues el 1°. */
-    const vigente = periodos.final.resultado ?? periodos.c2.resultado ?? periodos.c1.resultado ?? null;
+    /* Final: la registrada como anual; si no, febrero, despues diciembre y si no
+       el promedio de los dos cuatrimestres (el 1ro reemplazado por su
+       intensificacion cuando la tiene). */
+    if (!periodos.final.resultado) periodos.final.resultado = periodos.febrero.resultado ?? periodos.diciembre.resultado ?? promedioAnual(periodos);
+
+    const vigente = periodos.final.resultado ?? periodos.c2.resultado ?? periodos.i1.resultado ?? periodos.c1.resultado ?? null;
 
     const situacion = situaciones
       .filter((item) => item.materiaId === materiaId && item.anio === anio && item.tipo !== "pendiente")
@@ -320,6 +329,57 @@ export function armarCalificaciones(alumno, { calificaciones = [], situaciones =
       conTep: materias.filter((materia) => materia.tieneTep).length,
       debajoDe6: materias.filter((materia) => materia.tieneDebajoDe6).length
     }
+  };
+}
+
+function promedioAnual(periodos) {
+  const primero = periodos.i1.resultado ?? periodos.c1.resultado;
+  const segundo = periodos.c2.resultado;
+  if (typeof primero?.nota !== "number" || typeof segundo?.nota !== "number") return null;
+  const nota = Math.round(((primero.nota + segundo.nota) / 2) * 100) / 100;
+  return {
+    id: null,
+    fecha: segundo.fecha,
+    tipoEvaluacion: "promedio_anual",
+    valor: String(nota),
+    nota,
+    concepto: null,
+    estado: clasificarValor(nota),
+    docente: segundo.docente ?? primero.docente ?? null,
+    observaciones: null
+  };
+}
+
+/* Boletin del curso: TODAS las materias del plan del alumno ya preparadas (vacias
+   si todavia no tienen nota) en el orden del formulario oficial; las materias con
+   nota que no figuran en el plan van al final. */
+function materiasPreparadas(materias, ubicacion, orientacion) {
+  const plan = PLANES_BOLETIN[Number(ubicacion?.curso)];
+  if (!plan) return materias;
+  const esInformatica = String(orientacion ?? "").toUpperCase().includes("INFORM");
+  const taller = plan.tcoEspecifica ?? plan.orientaciones?.[esInformatica ? "informatica" : "programacion"] ?? [];
+  const nombres = [...(plan.formacionGeneral ?? []), ...taller];
+  const libres = [...materias];
+  const ordenadas = nombres.map((nombre) => {
+    const indice = libres.findIndex((materia) => claveMateria(materia.materia) === claveMateria(nombre));
+    if (indice >= 0) return { ...libres.splice(indice, 1)[0], materia: nombre };
+    return materiaVacia(nombre);
+  });
+  return [...ordenadas, ...libres];
+}
+
+function materiaVacia(nombre) {
+  return {
+    materiaId: `plan:${claveMateria(nombre)}`,
+    materia: nombre,
+    docente: null,
+    periodos: Object.fromEntries(PERIODOS_BOLETIN.map((periodo) => [periodo.clave, { etiqueta: periodo.etiqueta, grupo: periodo.grupo, resultado: null, evaluaciones: [] }])),
+    calificacionFinal: null,
+    estadoActual: ESTADOS_CALIFICACION.sinCalificacion.valor,
+    estadoActualEtiqueta: etiquetaEstado(ESTADOS_CALIFICACION.sinCalificacion.valor),
+    tieneTep: false,
+    tieneDebajoDe6: false,
+    situacionOficial: null
   };
 }
 
@@ -538,8 +598,8 @@ export const studentPortalService = {
       cicloLectivo: anio,
       cicloActual,
       aniosDisponibles: disponibles,
-      periodos: PERIODOS_BOLETIN.map(({ clave, etiqueta }) => ({ clave, etiqueta })),
-      materias: calificaciones.materias,
+      periodos: PERIODOS_BOLETIN.map(({ clave, etiqueta, grupo }) => ({ clave, etiqueta, grupo })),
+      materias: materiasPreparadas(calificaciones.materias, ubicacion, alumno.orientacion),
       totales: calificaciones.totales,
       inasistencias: {
         ausentes: asistencias.totales.ausentes,
@@ -549,7 +609,7 @@ export const studentPortalService = {
         ausentesParciales: asistencias.totales.ausentesParciales
       },
       materiasPendientes: previas.pendientes,
-      criterio: "Cada período muestra la última calificación registrada por el docente. La calificación final es la registrada como anual; si no fue cargada, figura sin registro."
+      criterio: "Cada columna muestra la última calificación registrada por el docente. Se aprueba con 7; en la intensificación (diciembre y febrero) con 4. El final es febrero, si no diciembre, y si no el promedio de los dos cuatrimestres."
     };
   },
 

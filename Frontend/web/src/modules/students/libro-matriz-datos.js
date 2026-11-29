@@ -28,7 +28,7 @@ export function filaVacia(materia) {
 export function resultadoDeMateria(registro, materia, ciclo) {
   const guardada = buscarNota(registro?.notas, materia);
   if (!guardada) return null;
-  const nota = recalcularNota({ informe1: guardada.informe1 ?? "", informe2: guardada.informe2 ?? "", diciembre: guardada.diciembre ?? "", febrero: guardada.febrero ?? "" });
+  const nota = recalcularNota({ informe1: guardada.informe1 ?? "", informe2: guardada.informe2 ?? "", intensificacion1: guardada.intensificacion1 ?? "", diciembre: guardada.diciembre ?? "", febrero: guardada.febrero ?? "" });
   const feb = numero(nota.febrero);
   const dic = numero(nota.diciembre);
   const promedio = numero(nota.promedioAnual);

@@ -126,3 +126,56 @@ test("si el dia ya tiene un registro cargado a mano, la planilla no lo duplica",
   const { cuerpo } = await pedir("/api/v1/alumno/asistencias", { token });
   assert.equal(cuerpo.data.totales.ausentes, 2);
 });
+
+test("en un mes con planilla oficial manda la planilla: T, J y AT se cuentan y lo viejo no queda", async () => {
+  const alumno = alumnoSinRegistros();
+  const director = await login("director@prece.local", "Director123!");
+  const curso = `${alumno.curso}-${alumno.division}`;
+
+  /* Un registro viejo del mismo mes que la planilla ya corrigio (el dia 9 ahora es presente). */
+  attendanceAlertsRepository.createInasistencia({
+    escuelaId: alumno.escuelaId,
+    alumnoId: alumno.id,
+    fecha: `${CICLO}-06-09`,
+    tipo: "ausente",
+    justificada: false,
+    registradoPor: "test"
+  });
+  /* Un registro de otro mes sin planilla sigue contando. */
+  attendanceAlertsRepository.createInasistencia({
+    escuelaId: alumno.escuelaId,
+    alumnoId: alumno.id,
+    fecha: `${CICLO}-07-01`,
+    tipo: "ausente",
+    justificada: false,
+    registradoPor: "test"
+  });
+
+  const guardada = await pedir(`/api/v1/asistencias/planillas?curso=${curso}&anio=${CICLO}&mes=6`, {
+    metodo: "PUT",
+    token: director,
+    cuerpo: { version: 0, registros: { [alumno.id]: { 2: "T", 3: "T", 4: "J", 5: "AT", 8: "A", 9: "P" } } }
+  });
+  assert.equal(guardada.status, 200, JSON.stringify(guardada.cuerpo));
+
+  const token = await login(String(alumno.dni), String(alumno.dni));
+  const { cuerpo } = await pedir("/api/v1/alumno/asistencias", { token });
+  const totales = cuerpo.data.totales;
+  assert.equal(totales.llegadasTarde, 2, "cada T suma una llegada tarde");
+  assert.equal(totales.ausentesJustificados, 1, "la J cuenta como justificada");
+  assert.equal(totales.ausentesParciales, 1, "AT es media falta");
+  assert.equal(totales.ausentes, 3, "J + A de la planilla + el ausente de julio");
+  assert.equal(totales.faltasComputadas, 3.5);
+  const fechas = cuerpo.data.detalle.map((item) => item.fecha);
+  assert.ok(!fechas.includes(`${CICLO}-06-09`), "el registro viejo corregido en la planilla no aparece");
+  assert.ok(fechas.includes(`${CICLO}-07-01`));
+});
+
+test("la planilla acepta AT y rechaza codigos que no existen", async () => {
+  const alumno = alumnoSinRegistros();
+  const director = await login("director@prece.local", "Director123!");
+  const curso = `${alumno.curso}-${alumno.division}`;
+  const ruta = `/api/v1/asistencias/planillas?curso=${curso}&anio=${CICLO}&mes=8`;
+  assert.equal((await pedir(ruta, { metodo: "PUT", token: director, cuerpo: { version: 0, registros: { [alumno.id]: { 3: "AT" } } } })).status, 200);
+  assert.equal((await pedir(ruta, { metodo: "PUT", token: director, cuerpo: { version: 1, registros: { [alumno.id]: { 3: "X" } } } })).status, 422);
+});

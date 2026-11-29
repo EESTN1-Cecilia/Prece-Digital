@@ -86,7 +86,9 @@ test("el catalogo expone tipos, conceptos, condiciones y escala", async () => {
   assert.equal(cuerpo.data.tiposEvaluacion.length, 5);
   assert.equal(cuerpo.data.conceptos.length, 3);
   assert.equal(cuerpo.data.condiciones.length, 2);
-  assert.equal(cuerpo.data.escala.aprobacion, 6);
+  /* Se aprueba con 7; en la intensificacion de diciembre o febrero, con 4. */
+  assert.equal(cuerpo.data.escala.aprobacion, 7);
+  assert.equal(cuerpo.data.escala.aprobacionIntensificacion, 4);
   assert.equal(cuerpo.data.escala.maximo, 10);
 });
 
@@ -262,8 +264,9 @@ test("filtra por alumno, materia, anio, tipo y condicion", async () => {
   const tipo = await pedir("GET", "/api/v1/calificaciones?tipoEvaluacion=escrito&porPagina=50", "admin");
   assert.equal(tipo.cuerpo.paginacion.total, 5);
 
+  /* Con la escala vigente (7 aprueba) el 6 de los datos de prueba es desaprobado. */
   const condicion = await pedir("GET", "/api/v1/calificaciones?condicion=desaprobado&porPagina=50", "admin");
-  assert.equal(condicion.cuerpo.paginacion.total, 2);
+  assert.equal(condicion.cuerpo.paginacion.total, 3);
   assert.ok(condicion.cuerpo.data.every((calificacion) => calificacion.condicion === "desaprobado"));
 });
 

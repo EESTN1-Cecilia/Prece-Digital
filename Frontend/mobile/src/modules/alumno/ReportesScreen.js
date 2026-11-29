@@ -26,7 +26,7 @@ function Situacion() {
       View,
       { style: estilos.grilla },
       h(Indicador, { titulo: "Materias con TEP", valor: totales.conTep, tono: totales.conTep ? "alerta" : "neutro" }),
-      h(Indicador, { titulo: "Nota menor a 6", valor: totales.debajoDe6, tono: totales.debajoDe6 ? "peligro" : "neutro" }),
+      h(Indicador, { titulo: "Desaprobadas (6 o menos)", valor: totales.debajoDe6, tono: totales.debajoDe6 ? "peligro" : "neutro" }),
       h(Indicador, { titulo: "Pendientes", valor: totales.pendientes, tono: totales.pendientes ? "pendiente" : "neutro" }),
       h(Indicador, { titulo: "Períodos aprobados", valor: totales.aprobadas, tono: "ok" })
     ),

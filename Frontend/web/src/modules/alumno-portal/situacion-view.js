@@ -30,7 +30,7 @@ export default function SituacionAlumnoView() {
       "div",
       { className: "pa-indicadores pa-indicadores--cuatro" },
       h(Indicador, { icono: "alerta", etiqueta: "Materias con TEP", valor: totales.conTep, tono: totales.conTep ? "alerta" : "neutro" }),
-      h(Indicador, { icono: "grafico", etiqueta: "Materias con nota menor a 6", valor: totales.debajoDe6, tono: totales.debajoDe6 ? "peligro" : "neutro" }),
+      h(Indicador, { icono: "grafico", etiqueta: "Materias desaprobadas (6 o menos)", valor: totales.debajoDe6, tono: totales.debajoDe6 ? "peligro" : "neutro" }),
       h(Indicador, { icono: "reloj", etiqueta: "Pendientes de aprobación", valor: totales.pendientes, tono: totales.pendientes ? "pendiente" : "neutro" }),
       h(Indicador, { icono: "tilde", etiqueta: "Períodos aprobados", valor: totales.aprobadas, tono: "ok" })
     ),

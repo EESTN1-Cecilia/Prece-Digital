@@ -368,7 +368,7 @@ test("las llegadas tarde no se cuentan como ausentes completos", async () => {
   assert.equal(cuerpo.data.totales.presentesDisponible, false);
 });
 
-test("TEP y notas inferiores a 6 se identifican desde las calificaciones registradas", async () => {
+test("TEP y notas desaprobadas (6 o menos) se identifican desde las calificaciones registradas", async () => {
   for (const alumno of studentRepository.all().filter((item) => item.isActive)) {
     const token = await alumnoConfigurado(alumno.dni);
     const { cuerpo } = await pedir("/api/v1/alumno/situacion-academica", { token });
@@ -377,8 +377,8 @@ test("TEP y notas inferiores a 6 se identifican desde las calificaciones registr
     for (const fila of cuerpo.data.filas.filter((item) => item.estado !== "pendiente")) {
       const info = interpretarValor(fila.calificacion);
       if (fila.estado === "tep") assert.equal(info.concepto, "TEP");
-      if (fila.estado === "debajo_de_6") assert.ok(info.nota < 6);
-      if (fila.estado === "aprobada") assert.ok(info.concepto === "TEA" || info.nota >= 6);
+      if (fila.estado === "debajo_de_6") assert.ok(info.nota < 7);
+      if (fila.estado === "aprobada") assert.ok(info.concepto === "TEA" || info.nota >= 7);
       assert.ok(delCiclo.some((c) => c.valor === fila.calificacion && c.materiaId === fila.materiaId), `${alumno.id}: la fila sale de una calificacion real`);
     }
 
@@ -391,7 +391,8 @@ test("TEP y notas inferiores a 6 se identifican desde las calificaciones registr
 test("un recuperatorio posterior reemplaza a la nota del periodo sin promediar", async () => {
   const token = await alumnoConfigurado("45678901"); // alu-5: 4 en Matematica 1C
   let { cuerpo } = await pedir("/api/v1/alumno/perfil", { token });
-  assert.equal(cuerpo.data.resumen.materiasDebajoDe6, 1);
+  const desaprobadasAntes = cuerpo.data.resumen.materiasDebajoDe6;
+  assert.ok(desaprobadasAntes >= 1, "Matematica 1C con 4 esta desaprobada");
   assert.equal(cuerpo.data.resumen.previasPendientes, 0, "una nota baja del ciclo no es una previa");
 
   gradesRepository.createCalificacion({
@@ -400,7 +401,7 @@ test("un recuperatorio posterior reemplaza a la nota del periodo sin promediar",
   });
 
   ({ cuerpo } = await pedir("/api/v1/alumno/perfil", { token }));
-  assert.equal(cuerpo.data.resumen.materiasDebajoDe6, 0);
+  assert.equal(cuerpo.data.resumen.materiasDebajoDe6, desaprobadasAntes - 1, "Matematica deja de estar desaprobada");
   const boletin = await pedir("/api/v1/alumno/boletin", { token });
   const matematica = boletin.cuerpo.data.materias.find((materia) => materia.materiaId === "mat");
   assert.equal(matematica.periodos.c1.resultado.valor, "7");
@@ -687,4 +688,18 @@ test("el preceptor no puede modificar registros de alumnos fuera de sus cursos, 
   }
   const sigue = (await pedir("/api/v1/observations/obs-1", { token: await loginPersonal("preceptor@prece.local", "Preceptor123!") })).cuerpo.data;
   assert.notEqual(sigue.descripcion, "cambiada por otro curso");
+});
+
+test("se aprueba con 7; en diciembre o febrero (intensificacion) con 4", async () => {
+  const { clasificarValor } = await import("../modules/student-portal/catalogo.mjs");
+  assert.equal(clasificarValor("6"), "debajo_de_6");
+  assert.equal(clasificarValor("7"), "aprobada");
+  assert.equal(clasificarValor("4", { intensificacion: true }), "aprobada");
+  assert.equal(clasificarValor("3", { intensificacion: true }), "debajo_de_6");
+  const { esIntensificacion, condicionDe } = await import("../modules/grades/catalogo.mjs");
+  assert.equal(esIntensificacion({ cuatrimestre: null, periodo: "Diciembre" }), true);
+  assert.equal(esIntensificacion({ cuatrimestre: null, tipoEvaluacion: "recuperatorio", periodo: "Febrero" }), true);
+  assert.equal(esIntensificacion({ cuatrimestre: 1, tipoEvaluacion: "recuperatorio" }), false);
+  assert.equal(condicionDe(6), "desaprobado");
+  assert.equal(condicionDe(5, { intensificacion: true }), "aprobado");
 });

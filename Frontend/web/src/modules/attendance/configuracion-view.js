@@ -13,7 +13,7 @@ const CANALES = [
 const TIPOS_INASISTENCIA = [
   ["ausente", "Ausente"],
   ["tarde", "Llegada tarde"],
-  ["media_falta", "Retiro anticipado"]
+  ["media_falta", "Media falta (ausente en taller o retiro)"]
 ];
 
 export default function ConfiguracionView() {

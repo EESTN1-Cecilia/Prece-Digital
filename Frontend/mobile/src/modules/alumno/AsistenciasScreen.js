@@ -39,7 +39,7 @@ export default function AsistenciasScreen() {
       h(Indicador, { titulo: "Justificadas", icono: "tilde", valor: totales.ausentesJustificados, detalle: totales.ausentesPendientes ? `${totales.ausentesPendientes} pendiente(s)` : "De los ausentes", tono: "ok" }),
       h(Indicador, { titulo: "Injustificadas", icono: "alerta", valor: totales.ausentesInjustificados, detalle: "De los ausentes", tono: "neutro" }),
       h(Indicador, { titulo: "Llegadas tarde", icono: "reloj", valor: totales.llegadasTarde, detalle: "No suman como ausentes" }),
-      h(Indicador, { titulo: "Ausentes parciales", icono: "calendario", valor: totales.ausentesParciales, detalle: "Retiros anticipados" }),
+      h(Indicador, { titulo: "Medias faltas", icono: "calendario", valor: totales.ausentesParciales, detalle: "Ausente en taller (AT) o retiro" }),
       h(Indicador, { titulo: "Presentes", icono: "usuario", valor: totales.presentesDisponible ? totales.presentes : "Sin registro", detalle: "El sistema registra solo inasistencias" })
     ),
     h(

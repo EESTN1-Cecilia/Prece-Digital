@@ -9,7 +9,7 @@
 
 import { PLANES_BOLETIN } from "../students/components/planes-boletin.js";
 
-export const CAMPOS_NOTA = ["informe1", "informe2", "promedioAnual", "diciembre", "febrero", "definitiva"];
+export const CAMPOS_NOTA = ["informe1", "informe2", "intensificacion1", "promedioAnual", "diciembre", "febrero", "definitiva"];
 export const FILAS_PENDIENTES = 4;
 export const PERIODOS_PENDIENTES = [
   ["abril", "Abril"],
@@ -72,7 +72,8 @@ const formato = (n) => String(Number(n.toFixed(2)));
 
 /* Promedio anual y calificacion definitiva a partir de lo que se edita. */
 export function recalcularNota(nota) {
-  const a = numero(nota.informe1);
+  /* La intensificacion del 1er cuatrimestre reemplaza a la nota del 1er informe. */
+  const a = numero(nota.intensificacion1) ?? numero(nota.informe1);
   const b = numero(nota.informe2);
   const promedioAnual = a !== null && b !== null ? formato((a + b) / 2) : "";
   const feb = numero(nota.febrero);
@@ -150,7 +151,7 @@ export function armarBoletinOficial(alumno, anio = anioDelAlumno(alumno), { regi
 export function cuerpoParaGuardar(boletin) {
   const notas = {};
   Object.entries(boletin.notas).forEach(([materia, nota]) => {
-    notas[materia] = { informe1: nota.informe1 ?? "", informe2: nota.informe2 ?? "", diciembre: nota.diciembre ?? "", febrero: nota.febrero ?? "" };
+    notas[materia] = { informe1: nota.informe1 ?? "", informe2: nota.informe2 ?? "", intensificacion1: nota.intensificacion1 ?? "", diciembre: nota.diciembre ?? "", febrero: nota.febrero ?? "" };
   });
   return {
     anio: boletin.anio,

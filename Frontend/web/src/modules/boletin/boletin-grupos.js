@@ -23,7 +23,8 @@ function masReciente(rA, rB) {
 }
 
 function completarResultadoFinal(materia) {
-  const c1 = materia.periodos?.c1?.resultado ?? null;
+  /* La intensificacion del 1er cuatrimestre reemplaza a su nota. */
+  const c1 = materia.periodos?.i1?.resultado ?? materia.periodos?.c1?.resultado ?? null;
   const c2 = materia.periodos?.c2?.resultado ?? null;
   const fin = materia.periodos?.final?.resultado ?? null;
   if (fin) return materia;
@@ -33,7 +34,8 @@ function completarResultadoFinal(materia) {
   if (Number.isNaN(n1) || Number.isNaN(n2)) return materia;
 
   const prom = Math.round(((n1 + n2) / 2) * 100) / 100;
-  const estado = prom >= 7 ? "aprobada" : prom >= 6 ? "regular" : "debajo_de_6";
+  /* 7 o mas aprueba; 6 o menos es desaprobado. */
+  const estado = prom >= 7 ? "aprobada" : "debajo_de_6";
   const resultadoFinal = {
     valor: String(prom),
     nota: prom,
@@ -61,31 +63,19 @@ function unificarMateriasAlias(materias, planNombres) {
     }
     const previa = porRaiz.get(raiz);
     const nombreEnPlan = planNombres.has(normalizar(m.materia)) ? m.materia : previa.materia;
-    const c1 = masReciente(previa.periodos?.c1?.resultado, m.periodos?.c1?.resultado);
-    const c2 = masReciente(previa.periodos?.c2?.resultado, m.periodos?.c2?.resultado);
-    const fin = masReciente(previa.periodos?.final?.resultado, m.periodos?.final?.resultado);
-    const ultimaFechaPrevia = Math.max(
-      ...[previa.periodos?.c1?.resultado?.fecha, previa.periodos?.c2?.resultado?.fecha, previa.periodos?.final?.resultado?.fecha]
-        .filter(Boolean)
-        .map((f) => Date.parse(f) || 0),
-      0
-    );
-    const ultimaFechaNueva = Math.max(
-      ...[m.periodos?.c1?.resultado?.fecha, m.periodos?.c2?.resultado?.fecha, m.periodos?.final?.resultado?.fecha]
-        .filter(Boolean)
-        .map((f) => Date.parse(f) || 0),
-      0
-    );
-    const base = ultimaFechaNueva >= ultimaFechaPrevia ? m : previa;
+    const claves = [...new Set([...Object.keys(previa.periodos ?? {}), ...Object.keys(m.periodos ?? {})])];
+    const ultimaFecha = (materia) =>
+      Math.max(...claves.map((clave) => materia.periodos?.[clave]?.resultado?.fecha).filter(Boolean).map((f) => Date.parse(f) || 0), 0);
+    const base = ultimaFecha(m) >= ultimaFecha(previa) ? m : previa;
+    /* Una materia vacia del plan no reemplaza a la que ya tiene notas. */
+    const conNotas = String(m.materiaId).startsWith("plan:") ? previa : String(previa.materiaId).startsWith("plan:") ? m : base;
     porRaiz.set(raiz, {
-      ...base,
+      ...conNotas,
       materia: nombreEnPlan,
       docente: base.docente || previa.docente || m.docente,
-      periodos: {
-        c1: { ...(base.periodos?.c1 ?? {}), resultado: c1 },
-        c2: { ...(base.periodos?.c2 ?? {}), resultado: c2 },
-        final: { ...(base.periodos?.final ?? {}), resultado: fin }
-      }
+      periodos: Object.fromEntries(
+        claves.map((clave) => [clave, { ...(base.periodos?.[clave] ?? previa.periodos?.[clave] ?? {}), resultado: masReciente(previa.periodos?.[clave]?.resultado, m.periodos?.[clave]?.resultado) }])
+      )
     });
   }
   return [...porRaiz.values()].map(completarResultadoFinal);

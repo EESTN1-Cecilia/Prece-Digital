@@ -41,7 +41,7 @@ export default function AsistenciasAlumnoView() {
       h(Indicador, { icono: "tilde", etiqueta: "Justificadas", valor: totales.ausentesJustificados, detalle: totales.ausentesPendientes ? `${totales.ausentesPendientes} pendiente(s)` : "De los ausentes", tono: "ok" }),
       h(Indicador, { icono: "alerta", etiqueta: "Injustificadas", valor: totales.ausentesInjustificados, detalle: "De los ausentes", tono: totales.ausentesInjustificados ? "peligro" : "neutro" }),
       h(Indicador, { icono: "reloj", etiqueta: "Llegadas tarde", valor: totales.llegadasTarde, detalle: "No suman como ausentes", tono: "neutro" }),
-      h(Indicador, { icono: "calendario", etiqueta: "Ausentes parciales", valor: totales.ausentesParciales, detalle: "Retiros anticipados", tono: "neutro" }),
+      h(Indicador, { icono: "calendario", etiqueta: "Medias faltas", valor: totales.ausentesParciales, detalle: "Ausente en taller (AT) o retiro", tono: "neutro" }),
       h(Indicador, { icono: "usuario", etiqueta: "Presentes", valor: totales.presentesDisponible ? totales.presentes : "Sin registro", detalle: "El sistema registra solo inasistencias", tono: "neutro" })
     ),
     h(

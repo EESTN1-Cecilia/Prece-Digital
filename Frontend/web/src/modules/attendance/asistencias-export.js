@@ -18,6 +18,7 @@ const FINDE = [0.91, 0.92, 0.94];
 const VERDE = [0.09, 0.45, 0.22];
 const ROJO = [0.72, 0.12, 0.12];
 const AMBAR = [0.65, 0.38, 0.02];
+const VIOLETA = [0.62, 0.07, 0.22];
 const AZUL = [0.12, 0.35, 0.68];
 const BLANCO = [1, 1, 1];
 
@@ -127,7 +128,7 @@ export function generarAsistenciasPdf(
       linea(x, y, x, y + hFila, LINEA, 0.25);
       const val = reg[d.numero] || "";
       if (val && val !== "—") {
-        const cVal = val === "P" ? VERDE : val === "A" ? ROJO : val === "J" ? AZUL : val === "T" ? AMBAR : GRIS;
+        const cVal = val === "P" ? VERDE : val === "A" ? ROJO : val === "J" ? AZUL : val === "T" ? AMBAR : val === "AT" ? VIOLETA : GRIS;
         texto(val, x, ty, tamCelda, { negrita: true, c: cVal, alinear: "centro", w: wDia });
       }
       x += wDia;

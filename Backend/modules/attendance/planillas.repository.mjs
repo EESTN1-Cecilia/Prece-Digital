@@ -10,7 +10,8 @@ import { getStore } from "../../database/memory-store.mjs";
 const MARCAS = {
   A: { tipo: "ausente", justificada: false },
   J: { tipo: "ausente", justificada: true },
-  T: { tipo: "tarde", justificada: false }
+  T: { tipo: "tarde", justificada: false },
+  AT: { tipo: "media_falta", justificada: false }
 };
 
 function coleccion() {
@@ -40,7 +41,7 @@ const planillasRepository = {
 
   /* Marcas de la planilla OFICIAL (la del preceptor, sin materia) pasadas a
      registros de asistencia por alumno: A = ausente, J = ausente justificado,
-     T = llegada tarde. P y "—" no generan registro. Las planillas por materia
+     T = llegada tarde, AT = ausente en taller (media falta). P y "—" no generan registro. Las planillas por materia
      del docente no cuentan como inasistencias de la escuela. */
   registrosOficiales(alumnoId) {
     const registros = [];
@@ -63,6 +64,20 @@ const planillasRepository = {
       }
     }
     return registros;
+  },
+
+  /* Meses ("2026-11") que tienen planilla OFICIAL para el curso del alumno. En esos
+     meses la planilla es la fuente: lo que diga reemplaza a cualquier otro
+     registro del mismo mes (asi un dia corregido en la planilla no queda viejo). */
+  mesesOficiales(alumnoId, cursoClave = null) {
+    const meses = new Set();
+    for (const planilla of coleccion().values()) {
+      if (planilla.materia) continue;
+      const delCurso = cursoClave && planilla.cursoId === cursoClave;
+      if (!delCurso && !Object.prototype.hasOwnProperty.call(planilla.registros ?? {}, alumnoId)) continue;
+      meses.add(`${planilla.anio}-${String(planilla.mes).padStart(2, "0")}`);
+    }
+    return meses;
   },
 
   /* Solo para tests. */
