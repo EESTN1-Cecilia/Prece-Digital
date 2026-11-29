@@ -1,4 +1,5 @@
 import { errorDeValidacion, noEncontrado, conflicto } from "../../utils/api-error.mjs";
+import { revisarCorreoPersonal } from "../../utils/correos.mjs";
 import academicRepository from "../academic/academic.repository.mjs";
 import {
   ESTADOS_ASIGNACION,
@@ -461,6 +462,8 @@ const teachersService = {
       errores.push({ field: "email", message: "El email es obligatorio." });
     } else if (!esEmail(data.email)) {
       errores.push({ field: "email", message: "El email no tiene un formato valido." });
+    } else if (!revisarCorreoPersonal(data.email).ok) {
+      errores.push({ field: "email", message: revisarCorreoPersonal(data.email).mensaje });
     }
 
     if (data?.telefono !== undefined && data.telefono !== null && data.telefono !== "" && !esTelefono(String(data.telefono))) {
@@ -604,6 +607,8 @@ const teachersService = {
     if (data?.email !== undefined) {
       if (!esEmail(data.email)) {
         errores.push({ field: "email", message: "El email no tiene un formato valido." });
+      } else if (normalizarTexto(data.email) !== normalizarTexto(actual.email) && !revisarCorreoPersonal(data.email).ok) {
+        errores.push({ field: "email", message: revisarCorreoPersonal(data.email).mensaje });
       } else if (normalizarTexto(data.email) !== normalizarTexto(actual.email) && teachersRepository.findDocenteByEmail(data.email, actual.escuelaId)) {
         errores.push({ field: "email", message: "Ya existe un docente con ese email en la escuela." });
       } else {

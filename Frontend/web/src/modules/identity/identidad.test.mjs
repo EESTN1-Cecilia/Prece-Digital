@@ -150,7 +150,7 @@ test("validarUsuario exige los campos obligatorios y valida formatos", () => {
 });
 
 test("fuera del alta el rol no es obligatorio y el telefono se valida solo si viene", () => {
-  const base = { nombre: "Ana", apellido: "Perez", email: "a@b.gob.ar", dni: "30111222" };
+  const base = { nombre: "Ana", apellido: "Perez", email: "aperez@abc.gob.ar", dni: "30111222" };
 
   assert.equal(validarUsuario(base), null);
   assert.equal(validarUsuario({ ...base, telefono: "+54 221 555-0000" }), null);

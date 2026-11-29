@@ -402,7 +402,7 @@ export default function PerfilView() {
     setAviso(null);
     setErrorGlobal(null);
 
-    const erroresLocales = validarUsuario(datos, { esAlta: false });
+    const erroresLocales = validarUsuario(datos, { esAlta: false, emailActual: usuario?.email });
     if (erroresLocales) {
       setErrores(erroresLocales);
       return;

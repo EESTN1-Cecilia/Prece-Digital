@@ -2,7 +2,7 @@
    solo componentes de react-native. */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { PORTAL } from "../../theme/tokens.js";
 import { Icono } from "./iconos.js";
@@ -12,6 +12,9 @@ export const WEB = { bordo: "#591c23", bordo2: "#7a2530", suave: "#f6eced", icon
 const SOMBRA = { shadowColor: "#40141c", shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 };
 
 export const h = React.createElement;
+
+/* Cada cuanto se vuelven a pedir los datos del alumno (notas, faltas, avisos). */
+export const REFRESCO_MS = 15000;
 
 /* Carga datos del Backend. Ignora respuestas de pantallas ya cerradas. */
 export function useDatos(cargar, dependencias = []) {
@@ -38,6 +41,36 @@ export function useDatos(cargar, dependencias = []) {
   }, [...dependencias, version]);
 
   const recargar = useCallback(() => setVersion((valor) => valor + 1), []);
+
+  /* Tiempo real: lo que cargan docentes y preceptores aparece solo. Se vuelve a
+     pedir cada 15 s mientras la app esta en pantalla y apenas vuelve al frente
+     (por ejemplo, al abrirla despues de minimizarla). El refresco es silencioso:
+     no muestra el indicador de carga y, si falla, conserva lo que ya se veia. */
+  useEffect(() => {
+    let vigente = true;
+    let activa = AppState.currentState === "active";
+    const refrescar = () => {
+      if (!activa) return;
+      Promise.resolve()
+        .then(() => cargarRef.current())
+        .then(
+          (datos) => vigente && setEstado({ cargando: false, error: null, datos }),
+          () => {}
+        );
+    };
+    const intervalo = setInterval(refrescar, REFRESCO_MS);
+    const suscripcion = AppState.addEventListener("change", (estadoApp) => {
+      const volvio = !activa && estadoApp === "active";
+      activa = estadoApp === "active";
+      if (volvio) refrescar();
+    });
+    return () => {
+      vigente = false;
+      clearInterval(intervalo);
+      suscripcion?.remove?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, dependencias);
 
   return { ...estado, recargar };
 }

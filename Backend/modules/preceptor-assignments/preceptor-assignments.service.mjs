@@ -62,6 +62,17 @@ function validarDivisiones(divisiones) {
 }
 
 const preceptorAssignmentsService = {
+  /* Preceptor a cargo de un curso, solo apellido y nombre: lo muestran las planillas
+     (calificaciones y asistencia) de cualquier docente del curso. */
+  preceptorDelCurso(curso) {
+    const [anio, division] = String(curso ?? "").split("-");
+    if (!/^[1-7]$/.test(anio ?? "") || !/^\d{1,2}$/.test(division ?? "")) return null;
+    const clave = claveCurso(anio, division);
+    const usuario = preceptores().find((item) => cursosDelPreceptor(item).some((c) => claveCurso(c.curso, c.division) === clave));
+    if (!usuario) return null;
+    return { apellido: usuario.apellido ?? "", nombre: usuario.nombre ?? "", nombreCompleto: usuario.displayName ?? [usuario.nombre, usuario.apellido].filter(Boolean).join(" ") };
+  },
+
   listar() {
     const porCurso = new Map();
     for (const usuario of preceptores()) {

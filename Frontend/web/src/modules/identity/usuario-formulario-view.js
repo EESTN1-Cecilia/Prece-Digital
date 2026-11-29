@@ -47,6 +47,8 @@ export default function UsuarioFormularioView({ id }) {
   const [aviso, setAviso] = useState(null);
   const [cargando, setCargando] = useState(!esAlta);
   const [guardando, setGuardando] = useState(false);
+  /* Correo que ya tenia la cuenta: se puede conservar aunque sea de un dominio viejo. */
+  const [emailOriginal, setEmailOriginal] = useState("");
 
   const permisoNecesario = esAlta ? PERMISOS.usuariosCrear : PERMISOS.usuariosEditar;
 
@@ -65,6 +67,7 @@ export default function UsuarioFormularioView({ id }) {
     obtenerUsuario(id)
       .then(({ data }) => {
         if (vigente) {
+          setEmailOriginal(data.email ?? "");
           setDatos({
             ...VACIO,
             ...data,
@@ -117,7 +120,7 @@ export default function UsuarioFormularioView({ id }) {
     setAviso(null);
     setError(null);
 
-    const locales = validarUsuario(datos, { esAlta });
+    const locales = validarUsuario(datos, { esAlta, emailActual: esAlta ? "" : emailOriginal });
 
     if (locales) {
       setErrores(locales);

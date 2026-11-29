@@ -129,3 +129,11 @@ test("la planilla oficial es de preceptoria y la de materia es del docente", asy
   assert.equal(sinTilde.cuerpo.data.registros["alu-pl-1"]["2"], "A");
   assert.equal((await pedir("GET", consulta(), docente)).cuerpo.data, null);
 });
+
+test("secretaria ve cualquier planilla de asistencia pero no la edita", async () => {
+  const secretaria = await login("secretario@prece.local", "Secretaria123!");
+  const leer = await pedir("GET", "/api/v1/asistencias/planillas?curso=1-1&anio=2026&mes=4", secretaria);
+  assert.equal(leer.status, 200, JSON.stringify(leer.cuerpo));
+  const guardar = await pedir("PUT", "/api/v1/asistencias/planillas?curso=1-1&anio=2026&mes=4", secretaria, { version: 0, registros: {} });
+  assert.equal(guardar.status, 403);
+});

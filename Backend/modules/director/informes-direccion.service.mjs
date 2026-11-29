@@ -2,7 +2,7 @@ import { getStore } from "../../database/memory-store.mjs";
 import { errorDeValidacion, noEncontrado } from "../../utils/api-error.mjs";
 
 /* "ambos" = alumnos y preceptores. "docentes" es un publico aparte: el docente solo ve lo dirigido a el. */
-export const DESTINATARIOS = ["alumnos", "preceptores", "docentes", "ambos"];
+export const DESTINATARIOS = ["alumnos", "preceptores", "docentes", "ambos", "personal", "todos"];
 export const MAX_TEXTO = 2000;
 export const MAX_TITULO = 160;
 /* El formulario del director permite hasta 5 MB; en base64 ocupa ~4/3 de eso. */
@@ -78,10 +78,20 @@ function vista(informe) {
   };
 }
 
+/* A quien llega cada opcion:
+     alumnos | preceptores | docentes  -> solo ese grupo
+     ambos     -> alumnos y preceptores
+     personal  -> preceptores y docentes
+     todos     -> alumnos, preceptores y docentes */
+const ALCANCE_DESTINATARIOS = {
+  ambos: ["alumnos", "preceptores"],
+  personal: ["preceptores", "docentes"],
+  todos: ["alumnos", "preceptores", "docentes"]
+};
+
 function llegaA(informe, destinatario) {
   if (informe.destinatarios === destinatario) return true;
-  /* "ambos" cubre alumnos y preceptores, no a los docentes. */
-  return informe.destinatarios === "ambos" && destinatario !== "docentes";
+  return (ALCANCE_DESTINATARIOS[informe.destinatarios] ?? []).includes(destinatario);
 }
 
 function ordenarPorFecha(lista) {
@@ -152,7 +162,7 @@ export function crearInforme(datos = {}, user = null) {
   if (!texto) detalles.push({ field: "texto", message: "El informe necesita un texto." });
   if (texto.length > MAX_TEXTO) detalles.push({ field: "texto", message: `El texto no puede superar los ${MAX_TEXTO} caracteres.` });
   if (titulo.length > MAX_TITULO) detalles.push({ field: "titulo", message: `El título no puede superar los ${MAX_TITULO} caracteres.` });
-  if (!DESTINATARIOS.includes(destinatarios)) detalles.push({ field: "destinatarios", message: "Elegí alumnos, preceptores, docentes o ambos." });
+  if (!DESTINATARIOS.includes(destinatarios)) detalles.push({ field: "destinatarios", message: "Elegí a quién va dirigido el informe." });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) detalles.push({ field: "fecha", message: "La fecha no es válida." });
   if (detalles.length) throw errorDeValidacion(detalles);
 

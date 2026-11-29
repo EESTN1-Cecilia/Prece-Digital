@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { errorCorreoPersonal } from "../../../utils/correo-personal.js";
 import { createPortal } from "react-dom";
 import { h } from "../../../layouts/site-layout.js";
 import { CustomSelect } from "../../../components/common/custom-select.js";
@@ -388,6 +389,10 @@ function ModalAsignarTaller({
       let datosDocente = null;
       if (docenteSeleccionado === "otro") {
         if (!nombrePersonalizado.trim()) return;
+        if (emailPersonalizado.trim() && errorCorreoPersonal(emailPersonalizado)) {
+          window.alert(errorCorreoPersonal(emailPersonalizado));
+          return;
+        }
         datosDocente = {
           id: `doc-taller-${Date.now()}`,
           nombre: nombrePersonalizado.trim(),
@@ -596,7 +601,7 @@ function ModalAsignarTaller({
                       h("input", {
                         type: "email",
                         className: "search-input",
-                        placeholder: "mrodriguez@prece.local",
+                        placeholder: "nombre@gmail.com o nombre@precedigital.com",
                         value: emailPersonalizado,
                         onChange: (e) => setEmailPersonalizado(e.target.value)
                       })

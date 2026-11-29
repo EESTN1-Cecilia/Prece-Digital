@@ -13,6 +13,7 @@ import { evaluateAccess } from "./permission.service.mjs";
 import { revokeUserSessions } from "./token.service.mjs";
 import { DIVISIONES_CATALOGO } from "../students/catalogo.mjs";
 import { claveCurso } from "../preceptor-assignments/alcance.mjs";
+import { revisarCorreoPersonal } from "../../utils/correos.mjs";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DNI_RE = /^\d{7,9}$/;
@@ -70,7 +71,7 @@ function validarRoles(roles, errores, { requerido }) {
 
 /* Valida y normaliza los datos personales. En el alta los obligatorios son
    nombre, apellido, email y dni; en la edicion solo se valida lo que llega. */
-function datosPersonales(cuerpo, errores, { alta }) {
+function datosPersonales(cuerpo, errores, { alta, emailActual = null }) {
   const salida = {};
 
   for (const campo of ["nombre", "apellido"]) {
@@ -82,8 +83,13 @@ function datosPersonales(cuerpo, errores, { alta }) {
 
   if (cuerpo.email !== undefined || alta) {
     const email = String(cuerpo.email ?? "").trim().toLowerCase();
+    /* Correo real (Gmail, Hotmail...) o institucional. Una cuenta vieja que ya
+       tenia otro correo se puede seguir editando sin cambiarlo. */
+    const revision = revisarCorreoPersonal(email);
     if (!EMAIL_RE.test(email)) {
       errores.push({ field: "email", message: "El correo no tiene un formato valido." });
+    } else if (!revision.ok && email !== String(emailActual ?? "").toLowerCase()) {
+      errores.push({ field: "email", message: revision.mensaje });
     }
     salida.email = email;
   }
@@ -292,7 +298,7 @@ export const usersService = {
     }
 
     const errores = [];
-    const datos = datosPersonales(cuerpo, errores, { alta: false });
+    const datos = datosPersonales(cuerpo, errores, { alta: false, emailActual: usuario.email });
 
     if (estado !== undefined && !ESTADOS.includes(estado)) {
       errores.push({ field: "estado", message: "El estado debe ser activo o inactivo." });

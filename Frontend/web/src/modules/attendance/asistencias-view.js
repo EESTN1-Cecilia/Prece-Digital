@@ -9,7 +9,7 @@ import {
   MESES_DEL_ANIO
 } from "./asistencias-service.js";
 import { descargarAsistenciasPdf, descargarAsistenciasExcel } from "./asistencias-export.js";
-import { useUsuarioActual } from "../../estado/index.js";
+import { useUsuarioActual, usePermisos } from "../../estado/index.js";
 import { cursosAsignadosDelDocente } from "../../utils/asignaciones-docente.js";
 
 const ESTADOS_ASISTENCIA = {
@@ -210,6 +210,9 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
   const user = useUsuarioActual();
   const paginaRef = useRef(null);
 
+  /* Secretaria (y quien no tenga attendance.write) ve todas las planillas pero no las edita. */
+  const { puede } = usePermisos();
+  const soloLectura = !puede("attendance.write");
   const esDocente =
     modoDocente ||
     Boolean(grupoTaller) ||
@@ -470,6 +473,7 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
 
   // Alternar estado de una celda con un clic
   const handleToggleEstado = (ordenAlumno, diaNumero, esInactivo) => {
+    if (soloLectura) return;
     if (esInactivo) return; // No editar fines de semana ni feriados directos
 
     const actual = planilla?.registros?.[ordenAlumno]?.[diaNumero] || "P";
@@ -493,7 +497,7 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
 
   // Marcar todos presentes en un día específico
   const handleMarcarDiaTodosPresentes = (diaNumero) => {
-    if (!planilla) return;
+    if (!planilla || soloLectura) return;
     setPlanilla((prev) => {
       const nextRegistros = { ...prev.registros };
       prev.alumnos.forEach((al) => {
@@ -1001,6 +1005,13 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
     // =========================================================================
     // PLANILLA DIGITALIZADA (FORMATO OFICIAL LIBRO DE ASISTENCIA)
     // =========================================================================
+    soloLectura
+      ? h(
+          "p",
+          { className: "asistencias-solo-lectura no-print", role: "note" },
+          "Modo consulta: podés ver, imprimir y exportar todas las planillas. La carga de asistencia la hace Preceptoría."
+        )
+      : null,
     h(
       "div",
       { className: "planilla-asistencia-card" },
@@ -1445,7 +1456,7 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
     // =========================================================================
     // MODAL / BARRA FLOTANTE FIJA AL VIEWPORT DE PANTALLA (PORTAL EN BODY)
     // =========================================================================
-    cambiosCount > 0 && typeof document !== "undefined"
+    cambiosCount > 0 && !soloLectura && typeof document !== "undefined"
       ? createPortal(
           h(
             "div",

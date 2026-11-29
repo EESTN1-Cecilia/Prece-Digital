@@ -91,13 +91,14 @@ test("las rutas de inasistencias exigen token (401)", async () => {
   assert.equal(registro.status, 401);
 });
 
-test("un secretario sin permisos de asistencia no puede leer ni escribir (403)", async () => {
+/* Secretaria consulta todas las asistencias (planillas incluidas) pero no las carga. */
+test("un secretario puede leer las asistencias pero no cargarlas (403 al escribir)", async () => {
   const leer = await pedir("GET", "/api/v1/inasistencias", secretario);
-  assert.equal(leer.status, 403);
-  assert.equal(leer.cuerpo.error.code, "FORBIDDEN");
+  assert.equal(leer.status, 200);
 
   const escribir = await pedir("POST", "/api/v1/inasistencias", secretario, { alumnoId: "alu-1", fecha: "2026-05-10", motivo: "salud" });
   assert.equal(escribir.status, 403);
+  assert.equal(escribir.cuerpo.error.code, "FORBIDDEN");
 });
 
 test("un preceptor puede leer el listado (200)", async () => {

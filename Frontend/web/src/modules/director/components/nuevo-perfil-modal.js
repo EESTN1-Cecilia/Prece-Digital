@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
+import { errorCorreoPersonal } from "../../../utils/correo-personal.js";
 import { createPortal } from "react-dom";
 import { h } from "../../../layouts/site-layout.js";
 import { ROLES_DISPONIBLES, DirectorService } from "../director-service.js";
 import { CustomSelect } from "../../../components/common/custom-select.js";
+import { sugerenciasDeMaterias } from "../../../utils/materias-sugeridas.js";
 
 function IconCheck({ className = "w-4 h-4", width = "16", height = "16" }) {
   return h(
@@ -173,6 +175,22 @@ export function NuevoPerfilModal({ abierto, alCerrar, alPerfilCreado }) {
     };
   }, [abierto, eligioDocente, divisiones.length]);
 
+  /* Sugerencias al escribir la materia: las guardadas en la grilla de catedras
+     (base de datos) y las del plan de estudios. */
+  const [materiasSugeridas, setMateriasSugeridas] = useState(() => sugerenciasDeMaterias());
+  useEffect(() => {
+    if (!abierto || !eligioDocente) return undefined;
+    let vigente = true;
+    DirectorService.listarAsignacionesProfesores()
+      .then((catedras) => {
+        if (vigente) setMateriasSugeridas(sugerenciasDeMaterias(Array.isArray(catedras) ? catedras : []));
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, eligioDocente]);
+
   if (!abierto) return null;
 
   const esDocente = form.roles.includes("docente");
@@ -205,10 +223,8 @@ export function NuevoPerfilModal({ abierto, alCerrar, alPerfilCreado }) {
     const errs = {};
     if (!form.nombre.trim()) errs.nombre = "El nombre es obligatorio.";
     if (!form.apellido.trim()) errs.apellido = "El apellido es obligatorio.";
-    if (!form.email.trim()) {
-      errs.email = "El correo es obligatorio.";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      errs.email = "Ingresa un correo con formato válido.";
+    if (errorCorreoPersonal(form.email)) {
+      errs.email = errorCorreoPersonal(form.email);
     }
     if (!form.dni.trim()) {
       errs.dni = "El DNI es obligatorio.";
@@ -459,7 +475,7 @@ export function NuevoPerfilModal({ abierto, alCerrar, alPerfilCreado }) {
                     h("input", {
                       type: "email",
                       className: `director-form-input ${errores.email ? "director-form-input--error" : ""}`,
-                      placeholder: "cfernandez@escuela.edu.ar",
+                      placeholder: "nombre@gmail.com o nombre@precedigital.com",
                       value: form.email,
                       onChange: (e) => handleChange("email", e.target.value)
                     }),
@@ -606,10 +622,17 @@ export function NuevoPerfilModal({ abierto, alCerrar, alPerfilCreado }) {
                           id: "perfil-materia",
                           type: "text",
                           className: `director-form-input ${errores.materia ? "director-form-input--error" : ""}`,
-                          placeholder: "Ej: Matemática, Programación, etc.",
+                          placeholder: "Empezá a escribir: Matemática, Lenguajes Tecnológicos 1...",
                           value: form.materia,
+                          list: "perfil-materias-sugeridas",
+                          autoComplete: "off",
                           onChange: (e) => handleChange("materia", e.target.value)
                         }),
+                        h(
+                          "datalist",
+                          { id: "perfil-materias-sugeridas" },
+                          materiasSugeridas.map((nombre) => h("option", { key: nombre, value: nombre }))
+                        ),
                         errores.materia ? h("span", { className: "director-form-error" }, errores.materia) : null
                       ),
 

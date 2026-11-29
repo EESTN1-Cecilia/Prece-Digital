@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { errorCorreoPersonal } from "../../../utils/correo-personal.js";
 import { createPortal } from "react-dom";
 import { h } from "../../../layouts/site-layout.js";
 import { DirectorService } from "../director-service.js";
@@ -8,6 +9,7 @@ import { Paginacion } from "../../../components/ui/index.js";
 import AsignacionesTalleres from "./asignaciones-talleres.js";
 import AsignacionesSuplencias from "./asignaciones-suplencias.js";
 import { PLANES_BOLETIN } from "../../students/components/planes-boletin.js";
+import { sugerenciasDeMaterias } from "../../../utils/materias-sugeridas.js";
 
 // Íconos auxiliares SVG
 function IconCheckShield({ className = "w-5 h-5", width = "20", height = "20" }) {
@@ -778,6 +780,11 @@ function ModalAsignarPreceptor({ abierto, division, personal, todasLasDivisiones
         let datosPreceptor = null;
         if (preceptorSeleccionado === "otro") {
           if (!nombrePersonalizado.trim()) return;
+          if (emailPersonalizado.trim() && errorCorreoPersonal(emailPersonalizado)) {
+            if (typeof onMostrarToast === "function") onMostrarToast(errorCorreoPersonal(emailPersonalizado));
+            else window.alert(errorCorreoPersonal(emailPersonalizado));
+            return;
+          }
           datosPreceptor = {
             id: `prec-${Date.now()}`,
             nombreCompleto: nombrePersonalizado.trim(),
@@ -934,7 +941,7 @@ function ModalAsignarPreceptor({ abierto, division, personal, todasLasDivisiones
                       h("input", {
                         type: "email",
                         className: "search-input",
-                        placeholder: "mrodriguez@prece.local",
+                        placeholder: "nombre@gmail.com o nombre@precedigital.com",
                         value: emailPersonalizado,
                         onChange: (e) => setEmailPersonalizado(e.target.value)
                       })
@@ -1667,8 +1674,15 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
                     value: formNueva.materiaOtra,
                     maxLength: 120,
                     placeholder: "Ej.: Laboratorio de Programación",
+                    list: "reasignar-materias-sugeridas",
+                    autoComplete: "off",
                     onChange: (e) => setFormNueva((prev) => ({ ...prev, materiaOtra: e.target.value }))
-                  })
+                  }),
+                  h(
+                    "datalist",
+                    { id: "reasignar-materias-sugeridas" },
+                    sugerenciasDeMaterias(listaCatedras).map((nombre) => h("option", { key: nombre, value: nombre }))
+                  )
                 )
               : null,
             h(
@@ -1762,6 +1776,11 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
         let datosProfesor = null;
         if (profesorSeleccionado === "otro") {
           if (!nombrePersonalizado.trim()) return;
+          if (emailPersonalizado.trim() && errorCorreoPersonal(emailPersonalizado)) {
+            if (typeof onMostrarToast === "function") onMostrarToast(errorCorreoPersonal(emailPersonalizado));
+            else window.alert(errorCorreoPersonal(emailPersonalizado));
+            return;
+          }
           datosProfesor = {
             id: `doc-${Date.now()}`,
             nombreCompleto: nombrePersonalizado.trim(),
@@ -1970,7 +1989,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
                       h("input", {
                         type: "email",
                         className: "search-input",
-                        placeholder: "jzanetti@prece.local",
+                        placeholder: "nombre@gmail.com o nombre@precedigital.com",
                         value: emailPersonalizado,
                         onChange: (e) => setEmailPersonalizado(e.target.value)
                       })

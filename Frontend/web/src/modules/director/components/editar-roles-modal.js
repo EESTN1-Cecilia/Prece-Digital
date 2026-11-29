@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { errorCorreoPersonal } from "../../../utils/correo-personal.js";
 import { createPortal } from "react-dom";
 import { h } from "../../../layouts/site-layout.js";
 import { ROLES_DISPONIBLES, DirectorService } from "../director-service.js";
@@ -123,10 +124,8 @@ export function EditarRolesModal({
     const errs = {};
     if (!form.nombre.trim()) errs.nombre = "El nombre es obligatorio.";
     if (!form.apellido.trim()) errs.apellido = "El apellido es obligatorio.";
-    if (!form.email.trim()) {
-      errs.email = "El correo es obligatorio.";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) {
-      errs.email = "Ingresa un correo con formato válido.";
+    if (errorCorreoPersonal(form.email, usuario.email)) {
+      errs.email = errorCorreoPersonal(form.email, usuario.email);
     }
     const dniLimpio = form.dni.trim().replace(/\D/g, "");
     if (!dniLimpio) {
@@ -319,7 +318,7 @@ export function EditarRolesModal({
                 id: "edit-usuario-email",
                 type: "email",
                 className: `director-form-input ${errores.email ? "director-form-input--error" : ""}`,
-                placeholder: "cfernandez@escuela.edu.ar",
+                placeholder: "nombre@gmail.com o nombre@precedigital.com",
                 value: form.email,
                 onChange: (e) => handleChange("email", e.target.value)
               }),

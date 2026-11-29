@@ -5,6 +5,9 @@ import { CustomSelect } from "../../components/common/custom-select.js";
 
 export const h = React.createElement;
 
+/* Cada cuanto se vuelven a pedir los datos del alumno (notas, faltas, avisos). */
+export const REFRESCO_MS = 15000;
+
 /* Pide datos al montar y cuando cambian las dependencias. Ignora respuestas
    viejas si el alumno cambia de ciclo antes de que llegue la anterior. */
 export function useDatos(cargar, dependencias = []) {
@@ -25,7 +28,7 @@ export function useDatos(cargar, dependencias = []) {
   }, [recargar]);
 
   /* Tiempo real: lo que cargan preceptores y docentes aparece solo, sin que el
-     alumno tenga que recargar. Se vuelve a pedir cada 30 s, al volver a la
+     alumno tenga que recargar. Se vuelve a pedir cada 15 s, al volver a la
      pestaña y al recuperar la conexion. El refresco es silencioso: no muestra el
      indicador de carga y, si falla, conserva lo que ya se veia. */
   useEffect(() => {
@@ -36,7 +39,7 @@ export function useDatos(cargar, dependencias = []) {
         .then((datos) => pedido === vigente.current && setEstado({ cargando: false, error: null, datos }))
         .catch(() => {});
     };
-    const intervalo = window.setInterval(refrescar, 30000);
+    const intervalo = window.setInterval(refrescar, REFRESCO_MS);
     document.addEventListener("visibilitychange", refrescar);
     window.addEventListener("online", refrescar);
     return () => {

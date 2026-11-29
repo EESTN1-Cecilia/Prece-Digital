@@ -11,18 +11,15 @@ export const PLANES_BOLETIN = {
     formacionGeneral: [
       "CIENCIAS NATURALES",
       "CIENCIAS SOCIALES",
-      "EDUCACION ARTISTICA",
-      "EDUCACION FISICA",
-      "INGLES",
-      "MATEMATICAS",
-      "PRACTICAS DEL LENGUAJE",
-      "CONSTRUCCION CUIDADANA"
+      "EDUCACIÓN ARTÍSTICA",
+      "EDUCACIÓN FÍSICA",
+      "INGLÉS",
+      "MATEMÁTICA",
+      "PRÁCTICAS DEL LENGUAJE",
+      "CONSTRUCCIÓN CIUDADANA"
     ],
-    tcoEspecifica: [
-      "PROCEDIMIENTOS TECNICOS",
-      "LENGUAJE TECNOLOGICOS",
-      "SISTEMAS TECNOLOGICOS"
-    ]
+    /* Talleres del ciclo basico: en el libro matriz se informan juntos como "TALLER". */
+    tcoEspecifica: ["LENGUAJES TECNOLÓGICOS 1", "PROCEDIMIENTOS TÉCNICOS 1", "SISTEMAS TECNOLÓGICOS 1"]
   },
   2: {
     nombreAnio: "2° Año",
@@ -39,11 +36,7 @@ export const PLANES_BOLETIN = {
       "MATEMÁTICA",
       "PRÁCTICAS DEL LENGUAJE"
     ],
-    tcoEspecifica: [
-      "PROCEDIMIENTOS TÉCNICOS",
-      "LENGUAJES TECNOLÓGICOS",
-      "SISTEMAS TECNOLÓGICOS"
-    ]
+    tcoEspecifica: ["LENGUAJES TECNOLÓGICOS 2", "PROCEDIMIENTOS TÉCNICOS 2", "SISTEMAS TECNOLÓGICOS 2"]
   },
   3: {
     nombreAnio: "3° Año",
@@ -60,11 +53,7 @@ export const PLANES_BOLETIN = {
       "MATEMÁTICA",
       "PRÁCTICAS DEL LENGUAJE"
     ],
-    tcoEspecifica: [
-      "PROCEDIMIENTOS TÉCNICOS",
-      "LENGUAJES TECNOLÓGICOS",
-      "SISTEMAS TECNOLÓGICOS"
-    ]
+    tcoEspecifica: ["LENGUAJES TECNOLÓGICOS 3", "PROCEDIMIENTOS TÉCNICOS 3", "SISTEMAS TECNOLÓGICOS 3"]
   },
   4: {
     nombreAnio: "4° Año",
@@ -119,30 +108,24 @@ export const PLANES_BOLETIN = {
         "LABORATORIO DE DISEÑO WEB",
         "LABORATORIO DE DISEÑO DE BASES DE DATOS"
       ],
+      /* En Informatica los laboratorios se numeran: II en 5°, III en 6°. */
       informatica: [
         "SISTEMAS DIGITALES",
         "TELEINFORMÁTICA",
-        "LABORATORIO DE PROGRAMACIÓN",
-        "LABORATORIO DE HARDWARE",
-        "LABORATORIO DE SISTEMAS OPERATIVOS",
-        "LABORATORIO DE APLICACIONES"
+        "LABORATORIO DE PROGRAMACIÓN II",
+        "LABORATORIO DE HARDWARE II",
+        "LABORATORIO DE SISTEMAS OPERATIVOS II",
+        "LABORATORIO DE APLICACIONES II"
       ]
     }
   },
   6: {
     nombreAnio: "6° Año",
     ciclo: "Ciclo Superior",
-    formacionGeneral: [
-      "LITERATURA",
-      "INGLÉS",
-      "EDUCACIÓN FÍSICA",
-      "FILOSOFÍA",
-      "ARTE",
-      "MATEMÁTICA DISCRETA",
-      "DERECHOS DEL TRABAJO"
-    ],
+    formacionGeneral: ["LITERATURA", "INGLÉS", "EDUCACIÓN FÍSICA", "FILOSOFÍA", "ARTE", "DERECHOS DEL TRABAJO"],
     orientaciones: {
       programacion: [
+        "MATEMÁTICA DISCRETA",
         "SISTEMAS DIGITALES",
         "SISTEMAS DE GESTIÓN Y AUTOGESTIÓN",
         "SEGURIDAD INFORMÁTICA",
@@ -152,28 +135,25 @@ export const PLANES_BOLETIN = {
         "DESARROLLO DE APLICACIONES WEB DINÁMICAS"
       ],
       informatica: [
+        "MATEMÁTICA APLICADA",
         "SISTEMAS DIGITALES",
         "INVESTIGACIÓN OPERATIVA",
         "SEGURIDAD INFORMÁTICA",
-        "LABORATORIO DE PROGRAMACIÓN",
-        "LABORATORIO DE HARDWARE",
-        "LABORATORIO DE SISTEMAS OPERATIVOS",
-        "LABORATORIO DE APLICACIONES"
+        "LABORATORIO DE PROGRAMACIÓN III",
+        "LABORATORIO DE HARDWARE III",
+        "LABORATORIO DE SISTEMAS OPERATIVOS III",
+        "LABORATORIO DE APLICACIONES III"
       ]
     }
   },
   7: {
     nombreAnio: "7° Año",
     ciclo: "Ciclo Superior",
-    formacionGeneral: [
-      "EMPRENDIMIENTOS PRODUCTIVOS Y DESARROLLO LOCAL",
-      "EVALUACIÓN DE PROYECTOS",
-      "MODELOS Y SISTEMAS",
-      "ORGANIZACIÓN Y MÉTODOS"
-    ],
+    formacionGeneral: ["EMPRENDIMIENTOS PRODUCTIVOS Y DESARROLLO LOCAL", "EVALUACIÓN DE PROYECTOS", "MODELOS Y SISTEMAS"],
     orientaciones: {
       programacion: [
         "PRÁCTICAS PROFESIONALIZANTES DEL SECTOR INFORMÁTICA",
+        "ORGANIZACIÓN Y MÉTODOS",
         "PROYECTO, DISEÑO E IMPLEMENTACIÓN DE SISTEMAS COMPUTACIONALES",
         "PROYECTO DE DESARROLLO DE SOFTWARE PARA PLATAFORMAS MÓVILES",
         "PROYECTOS DE IMPLEMENTACIÓN DE SITIOS WEB DINÁMICOS"
@@ -189,3 +169,27 @@ export const PLANES_BOLETIN = {
   }
 };
 
+/* Clave para comparar nombres de materia escritos de distintas formas: sin tildes
+   ni mayusculas, sin el numero del año ("LENGUAJES TECNOLÓGICOS 1" o "... II" =
+   "LENGUAJES TECNOLOGICOS", el año ya lo da el boletin) y con los nombres viejos
+   corregidos (MATEMATICAS, CONSTRUCCION CUIDADANA, LENGUAJE TECNOLOGICOS). */
+export function claveMateria(nombre) {
+  return String(nombre ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/\b(CICLO SUPERIOR|I|II|III|IV|V|VI|VII|[1-7])\b/g, "")
+    .replace(/\bMATEMATICAS\b/g, "MATEMATICA")
+    .replace(/\bCUIDADANA\b/g, "CIUDADANA")
+    .replace(/\bLENGUAJE TECNOLOGICOS\b/g, "LENGUAJES TECNOLOGICOS")
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
+}
+
+/* Materias del plan de un año (todas las orientaciones), sin repetir. Sirve para
+   sugerir nombres al cargar catedras. */
+export function materiasDelPlan(anio) {
+  const plan = PLANES_BOLETIN[anio];
+  if (!plan) return [];
+  return [...new Set([...(plan.formacionGeneral ?? []), ...(plan.tcoEspecifica ?? []), ...Object.values(plan.orientaciones ?? {}).flat()])];
+}
