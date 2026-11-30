@@ -247,7 +247,7 @@ function prepararMovimientoItem({ alumnoId, tipo, cursoNuevo, divisionNueva, bas
 }
 
 /* Aplica un movimiento ya validado: mueve al alumno y crea el registro inmutable. */
-function aplicarMovimiento({ alumno, destino, base, tipo }, user, operacionId) {
+function aplicarMovimiento({ alumno, destino, base, tipo }, user, operacionId, extra = {}) {
   courseChangesRepository.actualizarUbicacionDelAlumno(alumno.id, {
     curso: destino.curso,
     division: destino.division,
@@ -275,7 +275,8 @@ function aplicarMovimiento({ alumno, destino, base, tipo }, user, operacionId) {
     motivo: base.motivo,
     responsableId: actorDel(user),
     responsable: nombreActor(user),
-    operacionId: operacionId ?? null
+    operacionId: operacionId ?? null,
+    ...extra
   });
 
   courseChangesRepository.registrarAuditoria({
@@ -314,6 +315,255 @@ function aErrorApi(error) {
   }
 
   return errorDeValidacion([{ field: "movimiento", message: error.message }]);
+}
+
+
+/* ---------------- Pase de año y egresados ---------------------------------- */
+
+const CURSO_FINAL = Math.max(...CURSOS_VALIDOS);
+
+function vistaEgresado(registro, { completo = false } = {}) {
+  const vista = {
+    id: registro.id,
+    alumnoId: registro.alumnoId,
+    apellido: registro.apellido,
+    nombre: registro.nombre,
+    dni: registro.dni ?? null,
+    curso: registro.curso,
+    division: registro.division,
+    turno: registro.turno ?? null,
+    tecnicatura: registro.tecnicatura ?? null,
+    anioEgreso: registro.anioEgreso,
+    fechaEgreso: registro.fechaEgreso,
+    email: registro.email ?? null,
+    telefono: registro.telefono ?? null,
+    responsable: registro.responsable ?? null,
+    creadoEn: registro.creadoEn
+  };
+  return completo ? { ...vista, legajo: registro.legajo ?? null } : vista;
+}
+
+function yaPasoDeAnio(alumnoId, anio) {
+  return courseChangesRepository
+    .listMovimientos({ alumnoId, anio })
+    .some((movimiento) => movimiento.paseDeAnio === true);
+}
+
+/* Valida lo comun del pase: ciclo, curso/division de origen y los alumnos
+   elegidos (todos los activos del curso si no se elige ninguno). */
+function prepararPase(body, user) {
+  const errores = [];
+  const anioCrudo = body?.anio === undefined || body?.anio === null ? "" : String(body.anio).trim();
+  const anio = esAnioLectivo(anioCrudo) ? Number(anioCrudo) : null;
+  if (anio === null) {
+    errores.push({ field: "anio", message: `El ciclo lectivo es obligatorio y debe estar entre ${ANIO_MINIMO} y ${ANIO_MAXIMO}.` });
+  }
+
+  const curso = Number(String(body?.curso ?? "").trim());
+  const division = String(body?.division ?? "").trim();
+  if (!CURSOS_VALIDOS.includes(curso)) {
+    errores.push({ field: "curso", message: "El curso de origen no existe." });
+  } else if (!division || !buscarDivision(curso, division)) {
+    errores.push({ field: "division", message: "Esa división no existe para el curso de origen." });
+  }
+
+  if (body?.alumnoIds !== undefined && body?.alumnoIds !== null && !Array.isArray(body.alumnoIds)) {
+    errores.push({ field: "alumnoIds", message: "alumnoIds debe ser una lista." });
+  }
+
+  if (errores.length > 0) throw errorDeValidacion(errores);
+
+  const escuelaId = escuelaDel(user);
+  const delCurso = studentRepository
+    .search({ escuelaId, criterios: { curso, division, estado: "activo" }, orden: "apellido" })
+    .filter((alumno) => alumno.isActive !== false);
+  const porId = new Map(delCurso.map((alumno) => [alumno.id, alumno]));
+
+  const pedidos = Array.isArray(body?.alumnoIds) && body.alumnoIds.length > 0 ? [...new Set(body.alumnoIds.map(String))] : delCurso.map((alumno) => alumno.id);
+  if (pedidos.length === 0) {
+    throw errorDeValidacion([{ field: "alumnoIds", message: "El curso no tiene alumnos activos para pasar." }]);
+  }
+  if (pedidos.length > MOVIMIENTOS_MASIVOS_MAX) {
+    throw errorDeValidacion([{ field: "alumnoIds", message: `Se pueden pasar hasta ${MOVIMIENTOS_MASIVOS_MAX} alumnos por operación.` }]);
+  }
+
+  const elegidos = [];
+  const fallidos = [];
+  for (const alumnoId of pedidos) {
+    const alumno = porId.get(alumnoId);
+    if (!alumno) {
+      fallidos.push({ alumnoId, alumno: null, exito: false, error: { code: "VALIDATION_ERROR", message: `El alumno no está activo en ${curso}°${division}.` } });
+    } else {
+      elegidos.push(alumno);
+    }
+  }
+
+  return { anio, curso, division, escuelaId, elegidos, fallidos };
+}
+
+function nombreDe(alumno) {
+  return `${alumno.apellido}, ${alumno.nombre}`;
+}
+
+function promoverCurso({ anio, curso, division, escuelaId, elegidos, fallidos }, body, user) {
+  const cursoDestino = curso + 1;
+  const divisionDestino = String(body?.divisionDestino ?? "").trim();
+  const destino = divisionDestino ? buscarDivision(cursoDestino, divisionDestino) : null;
+  if (!destino) {
+    throw errorDeValidacion([{ field: "divisionDestino", message: `Elegí una división de ${cursoDestino}° que exista.` }]);
+  }
+
+  const base = { anio, cuatrimestre: null, fecha: hoy(), motivo: `Pase de año: ciclo ${anio} a ${anio + 1}` };
+  const operacionId = operacionIdNueva();
+  const aplicados = [];
+
+  try {
+    for (const alumno of elegidos) {
+      if (yaPasoDeAnio(alumno.id, anio)) {
+        fallidos.push({ alumnoId: alumno.id, alumno: nombreDe(alumno), exito: false, error: { code: "CONFLICT", message: `Ya pasó de año en el ciclo ${anio}.` } });
+        continue;
+      }
+      const preparado = prepararMovimientoItem({ alumnoId: alumno.id, tipo: "promocion", cursoNuevo: cursoDestino, divisionNueva: divisionDestino, base: { errores: [], base } });
+      if (!preparado.ok) {
+        fallidos.push({ alumnoId: alumno.id, alumno: nombreDe(alumno), exito: false, error: preparado.error });
+        continue;
+      }
+      const grupoTaller = alumno.grupoTaller ?? null;
+      const movimiento = aplicarMovimiento({ ...preparado.data, tipo: "promocion" }, user, operacionId, { paseDeAnio: true });
+      /* El grupo de taller es del año que termina: Jefatura arma los del año nuevo. */
+      if (grupoTaller !== null) studentRepository.update(alumno.id, { grupoTaller: null });
+      aplicados.push({ movimiento, grupoTaller });
+    }
+  } catch (error) {
+    for (const { movimiento, grupoTaller } of aplicados) {
+      revertirMovimiento(movimiento);
+      if (grupoTaller !== null) studentRepository.update(movimiento.alumnoId, { grupoTaller });
+    }
+    throw error;
+  }
+
+  const movimientos = [
+    ...aplicados.map(({ movimiento }) => ({
+      alumnoId: movimiento.alumnoId,
+      alumno: movimiento.alumno,
+      exito: true,
+      movimientoId: movimiento.id,
+      cursoAnterior: movimiento.cursoAnterior,
+      divisionAnterior: movimiento.divisionAnterior,
+      cursoNuevo: movimiento.cursoNuevo,
+      divisionNueva: movimiento.divisionNueva
+    })),
+    ...fallidos
+  ];
+
+  if (aplicados.length > 0) {
+    courseChangesRepository.crearOperacionMasiva({
+      id: operacionId,
+      escuelaId,
+      tipo: "promocion",
+      anio,
+      cuatrimestre: null,
+      fecha: base.fecha,
+      motivo: base.motivo,
+      responsableId: actorDel(user),
+      responsable: nombreActor(user),
+      movimientos,
+      resumen: { total: movimientos.length, exitosos: aplicados.length, fallidos: fallidos.length }
+    });
+  }
+
+  return {
+    statusCode: aplicados.length > 0 ? 201 : 200,
+    body: {
+      data: {
+        tipo: "pase",
+        operacionId: aplicados.length > 0 ? operacionId : null,
+        anio,
+        origen: { curso, division },
+        destino: { curso: cursoDestino, division: divisionDestino, turno: destino.turno, tecnicatura: destino.orientacion ?? null },
+        total: movimientos.length,
+        exitosos: aplicados.length,
+        fallidos: fallidos.length,
+        movimientos
+      }
+    }
+  };
+}
+
+function egresarCurso({ anio, curso, division, escuelaId, elegidos, fallidos }, user) {
+  const fecha = hoy();
+  const aplicados = [];
+
+  try {
+    for (const alumno of elegidos) {
+      if (courseChangesRepository.findEgresadoDeAlumno(alumno.id)) {
+        fallidos.push({ alumnoId: alumno.id, alumno: nombreDe(alumno), exito: false, error: { code: "CONFLICT", message: "Ya figura en Egresados." } });
+        continue;
+      }
+      const legajo = studentRepository.findById(alumno.id);
+      const egresado = courseChangesRepository.crearEgresado({
+        escuelaId,
+        alumnoId: alumno.id,
+        apellido: alumno.apellido,
+        nombre: alumno.nombre,
+        dni: alumno.dni ?? null,
+        curso,
+        division,
+        turno: alumno.turno ?? null,
+        tecnicatura: alumno.orientacion ?? null,
+        anioEgreso: anio,
+        fechaEgreso: fecha,
+        email: legajo?.email ?? legajo?.contacto?.email ?? null,
+        telefono: legajo?.telefono ?? legajo?.contacto?.telefono ?? null,
+        responsableId: actorDel(user),
+        responsable: nombreActor(user),
+        /* Copia completa del legajo: aunque el alumno se edite o se borre, Secretaría conserva sus datos. */
+        legajo
+      });
+      const antes = { isActive: legajo.isActive, fechaBaja: legajo.fechaBaja ?? null, motivoBaja: legajo.motivoBaja ?? null, egresado: legajo.egresado ?? false, anioEgreso: legajo.anioEgreso ?? null };
+      studentRepository.deactivate(alumno.id, fecha, `Egresado/a ${alumno.orientacion ? `(${alumno.orientacion}) ` : ""}- ciclo ${anio}`);
+      studentRepository.update(alumno.id, { egresado: true, anioEgreso: anio });
+      aplicados.push({ egresado, antes });
+    }
+  } catch (error) {
+    for (const { egresado, antes } of aplicados) {
+      courseChangesRepository.eliminarEgresado(egresado.id);
+      studentRepository.update(egresado.alumnoId, antes);
+    }
+    throw error;
+  }
+
+  if (aplicados.length > 0) {
+    courseChangesRepository.registrarAuditoria({
+      accion: "egreso:bulk",
+      actorId: actorDel(user),
+      entidad: "egresados",
+      entidadId: `${curso}${division}-${anio}`,
+      antes: null,
+      despues: { anio, curso, division, alumnos: aplicados.map(({ egresado }) => egresado.alumnoId) }
+    });
+  }
+
+  const movimientos = [
+    ...aplicados.map(({ egresado }) => ({ alumnoId: egresado.alumnoId, alumno: `${egresado.apellido}, ${egresado.nombre}`, exito: true, egresadoId: egresado.id })),
+    ...fallidos
+  ];
+
+  return {
+    statusCode: aplicados.length > 0 ? 201 : 200,
+    body: {
+      data: {
+        tipo: "egreso",
+        anio,
+        origen: { curso, division },
+        destino: null,
+        total: movimientos.length,
+        exitosos: aplicados.length,
+        fallidos: fallidos.length,
+        movimientos
+      }
+    }
+  };
 }
 
 const courseChangesService = {
@@ -503,6 +753,37 @@ const courseChangesService = {
         }
       }
     };
+  },
+
+  /* ---------------- Pase de año ------------------------------------------ */
+
+  /* Pasa al año siguiente a todos los alumnos activos de un curso o solo a los
+     elegidos. Desde 7.° no hay curso siguiente: los alumnos pasan a Egresados. */
+  pasarDeAnio(body, user) {
+    const preparado = prepararPase(body, user);
+    return preparado.curso === CURSO_FINAL ? egresarCurso(preparado, user) : promoverCurso(preparado, body, user);
+  },
+
+  listarEgresados(query, user) {
+    const texto = normalizarTexto(String(query?.q ?? "").slice(0, Q_MAX));
+    const anio = query?.anio ? Number(query.anio) : null;
+    const tecnicatura = query?.tecnicatura ? String(query.tecnicatura) : null;
+    const todos = courseChangesRepository.listEgresados({ escuelaId: escuelaDel(user) });
+    const lista = todos
+      .filter((registro) => anio === null || registro.anioEgreso === anio)
+      .filter((registro) => !tecnicatura || registro.tecnicatura === tecnicatura)
+      .filter((registro) => !texto || normalizarTexto(`${registro.apellido} ${registro.nombre} ${registro.dni ?? ""}`).includes(texto))
+      .sort((a, b) => b.anioEgreso - a.anioEgreso || collator.compare(a.apellido, b.apellido) || collator.compare(a.nombre, b.nombre))
+      .map((registro) => vistaEgresado(registro));
+    const anios = [...new Set(todos.map((registro) => registro.anioEgreso))].sort((a, b) => b - a);
+    const tecnicaturas = [...new Set(todos.map((registro) => registro.tecnicatura).filter(Boolean))].sort();
+    return { statusCode: 200, body: { data: lista, filtros: { anio, tecnicatura, q: texto || null }, anios, tecnicaturas, total: lista.length } };
+  },
+
+  obtenerEgresado(id) {
+    const registro = courseChangesRepository.findEgresadoById(id);
+    if (!registro) throw noEncontrado("El egresado");
+    return { statusCode: 200, body: { data: vistaEgresado(registro, { completo: true }) } };
   },
 
   /* ---------------- Consultas --------------------------------------------- */

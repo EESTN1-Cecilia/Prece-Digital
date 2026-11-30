@@ -35,6 +35,9 @@ const courseChangesRepository = {
     store.courseChangesMovimientos ??= new Map();
     store.courseChangesOperaciones ??= new Map();
     store.courseChangesAudit ??= [];
+    /* Egresados: ficha de cada alumno que termino 7.° con una copia completa de su
+       legajo al momento del egreso (se guarda en ps_egresados). */
+    store.egresados ??= new Map();
   },
 
   resetData() {
@@ -43,6 +46,7 @@ const courseChangesRepository = {
     store.courseChangesMovimientos.clear();
     store.courseChangesOperaciones.clear();
     store.courseChangesAudit.length = 0;
+    store.egresados.clear();
   },
 
   /* ---------------- Referencias de catalogo ------------------------------- */
@@ -101,10 +105,44 @@ const courseChangesRepository = {
       responsableId: data.responsableId,
       responsable: data.responsable,
       operacionId: data.operacionId ?? null,
+      paseDeAnio: data.paseDeAnio === true,
       creadoEn: data.creadoEn ?? new Date().toISOString()
     };
     getStore().courseChangesMovimientos.set(record.id, record);
     return cloneDeep(record);
+  },
+
+  /* ---------------- Egresados ------------------------------------------- */
+
+  crearEgresado(data) {
+    this.init();
+    const record = { id: data.id ?? generateId("egr"), ...cloneDeep(data), creadoEn: data.creadoEn ?? new Date().toISOString() };
+    getStore().egresados.set(record.id, record);
+    return cloneDeep(record);
+  },
+
+  eliminarEgresado(id) {
+    this.init();
+    getStore().egresados.delete(id);
+  },
+
+  findEgresadoById(id) {
+    this.init();
+    const record = getStore().egresados.get(id);
+    return record ? cloneDeep(record) : null;
+  },
+
+  findEgresadoDeAlumno(alumnoId) {
+    this.init();
+    for (const record of getStore().egresados.values()) {
+      if (record.alumnoId === alumnoId) return cloneDeep(record);
+    }
+    return null;
+  },
+
+  listEgresados({ escuelaId } = {}) {
+    this.init();
+    return [...getStore().egresados.values()].filter((record) => !escuelaId || record.escuelaId === escuelaId).map(cloneDeep);
   },
 
   findMovimientoById(id) {

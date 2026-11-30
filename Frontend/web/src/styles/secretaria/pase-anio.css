@@ -1,0 +1,359 @@
+/* ==========================================================================
+   PASE DE AÑO Y EGRESADOS (Secretaría)
+   ========================================================================== */
+
+.secretaria-home-header__acciones {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.btn-secretaria-atajo {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 16px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.btn-secretaria-atajo:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: #fff;
+}
+
+.pase-anio { gap: 18px; }
+
+.pase-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 26px 30px;
+  border-radius: 22px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(147, 197, 253, 0.26), transparent 30%),
+    linear-gradient(135deg, #172554 0%, #1e3a5f 62%, #1d4e72 100%);
+}
+
+.pase-cabecera .secretaria-eyebrow { color: rgba(255, 255, 255, 0.72); }
+.pase-cabecera .secretaria-title { color: #fff; }
+
+.pase-cabecera__texto {
+  margin: 4px 0 0;
+  max-width: 640px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.pase-cabecera__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.pase-ciclo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.pase-ciclo select {
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  color: #172554;
+  background: #fff;
+}
+
+.pase-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 9999px;
+  background: #1e3a8a;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(30, 58, 138, 0.25);
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.pase-boton:hover:not(:disabled) { background: #172554; transform: translateY(-1px); }
+.pase-boton:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+.pase-boton--claro {
+  background: #fff;
+  color: #1e3a8a;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+.pase-boton--claro:hover:not(:disabled) { background: #eff6ff; }
+
+.pase-aviso {
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pase-aviso ul { margin: 8px 0 0; padding-left: 20px; }
+.pase-aviso a { font-weight: 700; color: inherit; }
+.pase-aviso--ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.pase-aviso--error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+.pase-paso {
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 20px 22px;
+  background: #fff;
+}
+
+.pase-paso__cabecera {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pase-paso__numero {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #1e3a8a;
+  color: #fff;
+  font-weight: 800;
+}
+
+.pase-paso h2 { margin: 2px 0 0; font-size: 18px; font-weight: 800; color: #0f172a; }
+.pase-paso p { margin: 2px 0 0; font-size: 13.5px; color: #64748b; }
+
+.pase-cursos { display: flex; flex-direction: column; gap: 10px; }
+
+.pase-cursos__fila {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.pase-cursos__anio { font-size: 13px; font-weight: 800; color: #475569; }
+.pase-cursos__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.pase-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 62px;
+  padding: 8px 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.pase-chip small { font-size: 11px; font-weight: 600; color: #64748b; }
+.pase-chip:hover { border-color: #1e3a8a; background: #eff6ff; }
+.pase-chip.is-activo { border-color: #1e3a8a; background: #1e3a8a; color: #fff; }
+.pase-chip.is-activo small { color: rgba(255, 255, 255, 0.8); }
+.pase-chip--destino { min-width: 96px; }
+
+.pase-alumnos__todos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.pase-alumnos__contador { margin-left: auto; font-size: 13px; color: #475569; }
+
+.pase-alumnos ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 6px;
+}
+
+.pase-alumnos li label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  cursor: pointer;
+  color: #94a3b8;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.pase-alumnos li label.is-elegido { color: #0f172a; border-color: #bfdbfe; background: #f8fbff; }
+.pase-alumnos input[type="checkbox"] { width: 18px; height: 18px; accent-color: #1e3a8a; flex: 0 0 auto; }
+.pase-alumnos__nombre { font-size: 14px; font-weight: 700; }
+.pase-alumnos__dni { margin-left: auto; font-size: 12px; color: #94a3b8; white-space: nowrap; }
+
+.pase-destino { display: flex; flex-direction: column; gap: 14px; }
+.pase-tecnicaturas { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.pase-tecnicatura {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 190px;
+  padding: 12px 18px;
+  border: 2px solid #cbd5e1;
+  border-radius: 16px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.pase-tecnicatura small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; }
+.pase-tecnicatura:hover { border-color: #1e3a8a; }
+.pase-tecnicatura.is-activo { border-color: #1e3a8a; background: #eff6ff; color: #1e3a8a; }
+
+.pase-nota {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #92400e !important;
+  font-weight: 600;
+}
+
+.pase-egreso {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0c4a6e;
+}
+
+.pase-egreso p { color: #075985; }
+
+.pase-vacio { margin: 0; padding: 18px; text-align: center; color: #64748b; }
+
+.pase-pie {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.3);
+}
+
+.pase-pie p { margin: 0; font-size: 14.5px; color: #334155; }
+
+/* Egresados */
+.egr-filtros {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+}
+
+.egr-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #475569; }
+
+.egr-filtros input,
+.egr-filtros select {
+  padding: 10px 12px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+}
+
+.egr-total { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #475569; }
+.egr-tabla { overflow-x: auto; }
+.egr-tabla table { width: 100%; min-width: 760px; border-collapse: collapse; }
+.egr-tabla th { padding: 10px 12px; text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; border-bottom: 1.5px solid #e2e8f0; }
+.egr-tabla td { padding: 12px; font-size: 14px; color: #1e293b; border-bottom: 1px solid #f1f5f9; }
+.egr-curso { display: inline-block; padding: 3px 9px; border-radius: 8px; background: #eff6ff; color: #1e3a8a; font-weight: 800; }
+
+.egr-ver {
+  padding: 7px 14px;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 10px;
+  background: #f8fbff;
+  color: #1e3a8a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.egr-ver:hover { background: #eff6ff; border-color: #1e3a8a; }
+.egr-vacio strong { display: block; color: #0f172a; font-size: 16px; margin-bottom: 4px; }
+
+.egr-ficha { display: flex; flex-direction: column; gap: 16px; }
+.egr-ficha__datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; }
+.egr-ficha__datos div { display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
+.egr-ficha__datos span { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #64748b; }
+.egr-ficha__datos strong { font-size: 14.5px; color: #0f172a; word-break: break-word; }
+.egr-ficha .pase-boton--claro { align-self: flex-start; border: 1.5px solid #bfdbfe; box-shadow: none; }
+
+/* Botón del calendario en el encabezado (todos los perfiles menos alumnos) */
+.header-calendario-btn {
+  text-decoration: none;
+}
+
+@media (max-width: 768px) {
+  .pase-cabecera { padding: 20px; }
+  .pase-cursos__fila { grid-template-columns: 1fr; gap: 6px; }
+  .pase-alumnos ul { grid-template-columns: 1fr; }
+  .pase-pie { flex-direction: column; align-items: stretch; }
+  .pase-pie .pase-boton { width: 100%; }
+  .egr-filtros { grid-template-columns: 1fr; }
+  .egr-ficha__datos { grid-template-columns: 1fr; }
+  .secretaria-home-header__acciones { grid-column: 1 / -1; margin-top: 6px; }
+  .btn-secretaria-atajo { padding: 7px 12px; font-size: 12.5px; }
+}

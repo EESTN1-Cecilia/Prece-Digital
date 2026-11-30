@@ -123,7 +123,7 @@ test("no gestiona usuarios, roles ni permisos", () => {
 test("el menu solo ofrece las secciones que puede abrir", () => {
   assert.deepEqual(
     rutasVisibles(RUTAS, jefe).map((ruta) => ruta.titulo),
-    ["Inicio", "Panel de jefatura", "Observaciones", "Calendario", "Alumnos", "Configuración"]
+    ["Inicio", "Panel de jefatura", "Observaciones", "Calendario escolar y docente", "Alumnos", "Configuración"]
   );
   assert.ok(visibleEnMenu("Panel de jefatura"));
   assert.ok(visibleEnMenu("Configuración"));
