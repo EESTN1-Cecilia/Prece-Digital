@@ -26,6 +26,7 @@ export const PERMISOS = {
   observacionesLeer: permiso("observations", "read"),
   observacionesCrear: permiso("observations", "write"),
   academicosLeer: permiso("academics", "read"),
+  movimientosGestionar: permiso("course-changes", "write"),
   gestionAnualLeer: permiso("annual-management", "read"),
   gestionAnualGestionar: permiso("annual-management", "manage"),
   horariosLeer: permiso("schedules", "read"),

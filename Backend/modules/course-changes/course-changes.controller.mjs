@@ -55,3 +55,14 @@ export function situacionDeAlumno({ params }) {
 export function asignados({ url, user }) {
   return courseChangesService.asignados(query(url), user);
 }
+export function pasarDeAnio({ body, user }) {
+  return courseChangesService.pasarDeAnio(body, user);
+}
+
+export function listarEgresados({ url, user }) {
+  return courseChangesService.listarEgresados(query(url), user);
+}
+
+export function obtenerEgresado({ params }) {
+  return courseChangesService.obtenerEgresado(params.egresadoId);
+}

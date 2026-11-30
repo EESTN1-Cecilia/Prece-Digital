@@ -2,7 +2,7 @@
 
 <!-- Archivo generado por `npm run docs:endpoints` desde routes/index.mjs. No editar a mano. -->
 
-Total: 476 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
+Total: 479 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
 
 ## health
 
@@ -250,9 +250,17 @@ Total: 476 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo
 | GET | `/api/v1/movimientos-cursos/catalogos` | `course-changes.read` |
 | GET | `/api/v1/movimientos-cursos/asignados` | `course-changes.read` |
 | GET | `/api/v1/movimientos-cursos/operaciones/:operacionId` | `course-changes.read` |
+| POST | `/api/v1/movimientos-cursos/pase-de-anio` | `course-changes.write` |
 | POST | `/api/v1/movimientos-cursos/masivos` | `course-changes.write` |
 | GET | `/api/v1/movimientos-cursos` | `course-changes.read` |
 | GET | `/api/v1/movimientos-cursos/:movimientoId` | `course-changes.read` |
+
+## egresados
+
+| Metodo | Ruta | Permiso |
+| --- | --- | --- |
+| GET | `/api/v1/egresados` | `course-changes.write` |
+| GET | `/api/v1/egresados/:egresadoId` | `course-changes.write` |
 
 ## book-registry
 

@@ -26,6 +26,8 @@ import PreceptorInicioView from "../modules/dashboard/preceptor-inicio-view.js";
 import DirectorDashboardView from "../modules/director/director-dashboard-view.js";
 import AnnualManagementView from "../modules/director/annual-management-view.js";
 import SecretariaDashboardView from "../modules/secretaria/secretaria-dashboard-view.js";
+import PaseAnioView from "../modules/secretaria/pase-anio-view.js";
+import EgresadosView from "../modules/secretaria/egresados-view.js";
 import JefaturaDashboardView from "../modules/jefatura/jefatura-dashboard-view.js";
 import ServerDashboardView from "../modules/server/server-dashboard-view.js";
 import DocenteDashboardView from "../modules/docente/docente-dashboard-view.js";
@@ -248,6 +250,28 @@ export const RUTAS = [
     enMenu: true
   },
   {
+    patron: "#/secretaria/pase-de-anio",
+    titulo: "Pase de año",
+    vista: PaseAnioView,
+    seccion: "General",
+    icono: "students",
+    padre: "#/secretaria",
+    roles: ["secretario", "secretaria", "director", "admin"],
+    permisos: [PERMISOS.movimientosGestionar],
+    enMenu: true
+  },
+  {
+    patron: "#/secretaria/egresados",
+    titulo: "Egresados",
+    vista: EgresadosView,
+    seccion: "General",
+    icono: "clipboard",
+    padre: "#/secretaria",
+    roles: ["secretario", "secretaria", "director", "admin"],
+    permisos: [PERMISOS.movimientosGestionar],
+    enMenu: true
+  },
+  {
     patron: "#/inicio-secretaria",
     titulo: "Tablero de secretaria",
     vista: SecretariaDashboardView,
@@ -396,7 +420,7 @@ export const RUTAS = [
   },
   {
     patron: "#/calendario",
-    titulo: "Calendario",
+    titulo: "Calendario escolar y docente",
     vista: CalendarioView,
     seccion: "General",
     icono: "clipboard",

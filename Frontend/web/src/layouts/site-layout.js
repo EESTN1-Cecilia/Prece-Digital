@@ -211,6 +211,35 @@ function IconBell({ className = "header-notification-icon" }) {
   );
 }
 
+/* Acceso al Calendario escolar y docente: visible en todos los perfiles del
+   personal (el alumno tiene su propio portal). */
+function HeaderCalendarioLink() {
+  return h(
+    "a",
+    {
+      className: "header-notification-btn header-calendario-btn",
+      href: "#/calendario",
+      "aria-label": "Calendario escolar y docente",
+      title: "Calendario escolar y docente"
+    },
+    h(
+      "svg",
+      {
+        className: "header-notification-icon",
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2",
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+      },
+      h("rect", { x: "3", y: "4", width: "18", height: "18", rx: "2" }),
+      h("path", { d: "M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2" })
+    )
+  );
+}
+
 function HeaderNotificationsMenu() {
   const [abierto, setAbierto] = useState(false);
   const containerRef = useRef(null);
@@ -400,6 +429,10 @@ function HeaderNotificationsMenu() {
   );
 }
 
+function esAlumnoSesion(sesion) {
+  return (sesion?.roles ?? []).some((rol) => (rol?.id ?? rol) === "alumno");
+}
+
 function Header({ esLogin, onAbrirSidebar }) {
   const sesion = useSesion();
   /* Menu de notificaciones y de usuario ("Cerrar sesion"): solo con sesion iniciada
@@ -456,6 +489,7 @@ function Header({ esLogin, onAbrirSidebar }) {
       h(
         "div",
         { className: "site-header__right" },
+        mostrarSesion && !esAlumnoSesion(sesion) ? h(HeaderCalendarioLink) : null,
         mostrarSesion ? h(HeaderNotificationsMenu) : null,
         mostrarSesion ? h(UserAvatarMenu) : null
       )

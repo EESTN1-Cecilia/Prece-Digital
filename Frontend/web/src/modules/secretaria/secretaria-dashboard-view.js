@@ -185,7 +185,14 @@ export default function SecretariaDashboardView() {
           h("h1", { className: "secretaria-title" }, "Secretaría"),
           lastUpdated
             ? h("p", { className: "secretaria-last-updated" }, `Actualizado ${formatFechaHora(lastUpdated)}`)
-            : null
+            : null,
+          // Fin del ciclo lectivo: pase de año de los cursos y archivo de egresados.
+          h(
+            "div",
+            { className: "secretaria-home-header__acciones" },
+            h("a", { className: "btn-secretaria-atajo", href: "#/secretaria/pase-de-anio" }, "Pase de año"),
+            h("a", { className: "btn-secretaria-atajo", href: "#/secretaria/egresados" }, "Egresados")
+          )
         ),
         h(
           "button",

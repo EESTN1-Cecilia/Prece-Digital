@@ -30,6 +30,14 @@ Módulo de promoción y cambio de curso: registra los movimientos de curso y div
 - GET /api/v1/alumnos/:alumnoId/movimientos-cursos/ultimo — último movimiento del alumno (o `tieneMovimientos: false`)
 - GET /api/v1/alumnos/:alumnoId/situacion-curso — situación actual del alumno: curso, división, turno, orientación, condición y total de movimientos
 
+## Pase de año y egresados
+
+- POST /api/v1/movimientos-cursos/pase-de-anio — pasa al año siguiente a todos los alumnos activos de un curso (`alumnoIds` vacío) o solo a los elegidos, a la `divisionDestino` del año siguiente (desde 3.° la división define la tecnicatura). Cada alumno pasa una sola vez por ciclo y se borra su grupo de taller del año que termina. Desde 7.° no hay curso siguiente: los alumnos pasan a Egresados.
+- GET /api/v1/egresados — lista de egresados (filtros `anio`, `tecnicatura`, `q`).
+- GET /api/v1/egresados/:egresadoId — ficha del egresado con la copia completa del legajo guardada al egresar.
+
+Los egresados quedan dados de baja lógica en students (`egresado: true`, `anioEgreso`) y su ficha se guarda en la colección `egresados` (tabla `ps_egresados`). Requieren COURSE_CHANGES_WRITE (Secretaría, Dirección y administración).
+
 ## Permisos
 
 - GET: COURSE_CHANGES_READ (`course-changes.read`)
