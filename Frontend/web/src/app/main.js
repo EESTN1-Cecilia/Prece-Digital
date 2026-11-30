@@ -14,6 +14,13 @@ function rutaActual() {
   return hash.split("?")[0];
 }
 
+/* Cambia de pantalla sin dejar la anterior en el historial. Se usa para las
+   redirecciones automaticas (login, portal del alumno): asi el boton "atras"
+   del navegador no vuelve al formulario de ingreso ni queda rebotando. */
+function reemplazarRuta(hash) {
+  if (window.location.hash !== hash) window.location.replace(hash);
+}
+
 /* Guardia de navegacion.
 
    Toda pantalla pasa por aca antes de dibujarse, venga de un enlace interno o
@@ -27,16 +34,25 @@ function Guardia({ ruta }) {
   /* Una cuenta de alumno solo usa su portal: cualquier otra pantalla interna
      (inicio, notificaciones, perfil del personal) la devuelve al portal. */
   const fueraDelPortal = esAlumno && !esRutaPortalAlumno(ruta) && !resultado?.ruta?.publica;
+  /* Con sesion abierta, el login no tiene sentido (p. ej. al volver atras con el
+     navegador): se lleva a la persona a su inicio en vez de mostrar el formulario. */
+  const loginConSesion = sesion.autenticado && ruta === RUTA_LOGIN;
 
   /* La redireccion se hace en un efecto y no durante el render: cambiar el hash
      mientras React dibuja deja la pantalla y la direccion desincronizadas. */
   useEffect(() => {
-    if (decision.tipo === ACCESO.login) {
-      if (window.location.hash !== RUTA_LOGIN) window.location.hash = RUTA_LOGIN;
+    if (loginConSesion) {
+      reemplazarRuta(esAlumno ? RUTA_INICIO_ALUMNO : "#/inicio");
+    } else if (decision.tipo === ACCESO.login) {
+      reemplazarRuta(RUTA_LOGIN);
     } else if (fueraDelPortal) {
-      window.location.hash = RUTA_INICIO_ALUMNO;
+      reemplazarRuta(RUTA_INICIO_ALUMNO);
     }
-  }, [decision.tipo, ruta, fueraDelPortal]);
+  }, [decision.tipo, ruta, fueraDelPortal, loginConSesion, esAlumno]);
+
+  if (loginConSesion) {
+    return h(CargandoPantalla, { texto: "Volviendo a tu inicio..." });
+  }
 
   if (fueraDelPortal) {
     return h(CargandoPantalla, { texto: "Abriendo tu portal..." });
