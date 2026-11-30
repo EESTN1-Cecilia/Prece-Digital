@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { h } from "../../layouts/site-layout.js";
 import { pedir } from "../../services/http.js";
+import { dataUrlABlob } from "../../utils/adjuntos.js";
 
 /* Informe o comunicado de Direccion abierto en un modal centrado, con el fondo
    difuminado. Muestra el texto completo y el archivo adjunto: los PDF y las
@@ -33,9 +34,10 @@ function fechaLegible(fecha) {
   return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : texto;
 }
 
-/* Se trabaja con un Blob: los navegadores limitan el tamaño de las data URL. */
+/* Se trabaja con un Blob: los navegadores limitan el tamaño de las data URL.
+   Se decodifica sin fetch() (la politica de seguridad del sitio puede bloquearlo). */
 async function aBlob(dataUrl) {
-  return (await fetch(dataUrl)).blob();
+  return dataUrlABlob(dataUrl);
 }
 
 /* Props para que una tarjeta de informe abra el modal con clic, Enter o Espacio. */

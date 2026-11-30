@@ -1150,6 +1150,32 @@
   gap: 8px;
 }
 
+/* Pie del panel con el boton "Guardar Cambios". */
+.jf-herramientas__guardar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--jf-line);
+}
+
+.jf-herramientas__estado {
+  color: #64748b;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.jf-herramientas__estado.is-ok {
+  color: #15803d;
+}
+
+.jf-boton--guardar {
+  min-width: 170px;
+}
+
 .jf-herramientas__aviso {
   grid-column: 1 / -1;
   display: flex;

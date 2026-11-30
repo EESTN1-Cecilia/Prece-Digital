@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { DocumentosManagerModal } from "../modules/documents/document-modals.js";
 import { Sidebar } from "./sidebar.js";
+import { armarMenu } from "./menu.js";
+import { RUTAS } from "../app/rutas.js";
 import { useSesion, useNotificaciones } from "../estado/hooks.js";
 import { fecha } from "../utils/formato.js";
 
@@ -496,18 +498,26 @@ function FooterLinks({ title, links }) {
   );
 }
 
+/* Links del pie segun el perfil: las mismas secciones que la sesion ve en el
+   menu (salen de la tabla de rutas, ya filtradas por permisos) + Sobre Nosotros.
+   Sin sesion (login) solo Inicio y Sobre Nosotros. */
+const MAX_LINKS_PIE = 6;
+export function linksDelPie(sesion, esLogin = false) {
+  const fijos = [["Sobre Nosotros", "#/nosotros"]];
+  if (esLogin || !sesion) return [["Inicio", "#/inicio"], ...fijos];
+  const vistos = new Set();
+  const delMenu = armarMenu(RUTAS, sesion)
+    .flatMap((seccion) => seccion.entradas)
+    .filter((entrada) => entrada.href && !entrada.href.includes(":") && entrada.href !== "#/configuracion")
+    .filter((entrada) => (vistos.has(entrada.href) ? false : vistos.add(entrada.href)))
+    .slice(0, MAX_LINKS_PIE)
+    .map((entrada) => [entrada.titulo, entrada.href]);
+  return [...(delMenu.length ? delMenu : [["Inicio", "#/inicio"]]), ...fijos];
+}
+
 function Footer({ esLogin, onOpenDocumento }) {
-  const linksNavegacion = esLogin
-    ? [
-        ["Inicio", "#/inicio"],
-        ["Sobre Nosotros", "#/nosotros"]
-      ]
-    : [
-        ["Inicio", "#/inicio"],
-        ["Alumnos", "#/alumnos"],
-        ["Observaciones", "#/preceptoria/observaciones"],
-        ["Sobre Nosotros", "#/nosotros"]
-      ];
+  const sesion = useSesion();
+  const linksNavegacion = linksDelPie(sesion, esLogin);
 
   return h(
     "footer",

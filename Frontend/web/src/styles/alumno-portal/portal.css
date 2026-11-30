@@ -2702,3 +2702,40 @@ a.pa-indicador:hover {
   color: var(--pa-peligro, #a3261b);
   font-size: 0.85rem;
 }
+
+/* ---------------- Tablet (de 769 a 1100 px) ----------------
+   Ni tan apretado como el celular ni tan ancho como la computadora:
+   márgenes medianos, títulos intermedios, 2 columnas de tarjetas y la tabla
+   del boletín con desplazamiento lateral si no entra. */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .pa-contenido { padding: 24px 28px 44px; }
+  .pa-pagina { gap: 18px; }
+  .pa-saludo__titulo { font-size: 34px; }
+  .pa-saludo__ciclo { font-size: 18px; }
+  .pa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .pa-kpi { padding: 16px 18px 14px; }
+  .pa-kpi__valor { font-size: 28px; }
+  .pa-indicadores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pa-indicadores--seis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pa-misdatos__grilla { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 18px; }
+  .pa-misdatos__grilla > .pa-dato-ico:first-child { grid-column: span 1; }
+  .pa-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pa-tarjeta, .pa-boletin { padding: 20px; }
+  .pa-boletin__tabla { font-size: 13px; }
+  .pa-boletin__tabla th, .pa-boletin__tabla td { padding: 8px 6px; }
+  .pa-boletin__subcol { min-width: 64px; font-size: 10.5px; }
+  .pa-boletin__nota { width: 52px; }
+  .pa-modal { padding: 16px; }
+  .pa-reportes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Tablet vertical angosta (de 769 a 900 px): los datos personales en 2 columnas. */
+@media (min-width: 769px) and (max-width: 900px) {
+  .pa-misdatos__grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* En celular y tablet la tabla del boletín (8 columnas) no se aprieta: se desliza de costado. */
+@media (max-width: 1100px) {
+  .pa-boletin .pa-tabla-envoltorio { -webkit-overflow-scrolling: touch; }
+  .pa-boletin__tabla { min-width: 760px; }
+}

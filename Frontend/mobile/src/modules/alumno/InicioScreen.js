@@ -2,7 +2,7 @@
    Mismo diseño que la versión celular de la web (Frontend/web/src/styles/alumno-portal/portal.css). */
 
 import React from "react";
-import { Pressable, Text, View, StyleSheet } from "react-native";
+import { Pressable, Text, View, StyleSheet, useWindowDimensions } from "react-native";
 
 import { obtenerBoletin, obtenerPerfil } from "../../services/alumno-api.js";
 import { contarAprobadas, mayuscula, textoTaller } from "../../utils/alumno-reglas.js";
@@ -32,6 +32,8 @@ const TONOS = {
 function Indicador({ icono, titulo, valor, detalle, detalleVacio, tono = "neutro", onPress }) {
   const t = TONOS[tono] ?? TONOS.neutro;
   const activo = Boolean(valor);
+  /* En tablet los cuatro indicadores van en una sola fila, como en la web. */
+  const esTablet = useWindowDimensions().width >= 700;
   const texto = valor === null || valor === undefined ? (detalleVacio ?? "") : valor ? detalle : "Sin registros hasta el momento";
 
   return h(
@@ -40,7 +42,7 @@ function Indicador({ icono, titulo, valor, detalle, detalleVacio, tono = "neutro
       onPress,
       accessibilityRole: "button",
       accessibilityLabel: `${titulo}: ${valor ?? "sin dato"}`,
-      style: ({ pressed }) => [estilos.kpi, { borderLeftColor: t.borde ?? t.color }, pressed && estilos.presionado]
+      style: ({ pressed }) => [estilos.kpi, esTablet && estilos.kpiTablet, { borderLeftColor: t.borde ?? t.color }, pressed && estilos.presionado]
     },
     h(
       View,
@@ -58,9 +60,10 @@ function Indicador({ icono, titulo, valor, detalle, detalleVacio, tono = "neutro
 }
 
 function Dato({ icono, etiqueta, valor, ancho }) {
+  const esTablet = useWindowDimensions().width >= 700;
   return h(
     View,
-    { style: [estilos.dato, ancho && estilos.datoAncho] },
+    { style: [estilos.dato, esTablet && estilos.datoTablet, ancho && !esTablet && estilos.datoAncho] },
     h(Icono, { nombre: icono, tamano: 20, color: C.bordo }),
     h(
       View,
@@ -161,6 +164,8 @@ const estilos = StyleSheet.create({
   misDatosGrilla: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 14, paddingTop: 14, paddingBottom: 6 },
   dato: { flexBasis: "47%", flexGrow: 1, flexDirection: "row", alignItems: "flex-start", gap: 10, minWidth: 0 },
   datoAncho: { flexBasis: "100%" },
+  datoTablet: { flexBasis: "30%" },
+  kpiTablet: { flexBasis: "22%" },
   datoEtiqueta: { fontSize: 10.5, fontWeight: "700", letterSpacing: 0.2, color: C.etiqueta },
   datoValor: { marginTop: 2, fontSize: 14, fontWeight: "700", color: C.titulo },
   nota: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.linea },

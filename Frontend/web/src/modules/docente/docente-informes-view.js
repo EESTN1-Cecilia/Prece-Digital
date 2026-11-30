@@ -3,6 +3,7 @@ import { h } from "../../layouts/site-layout.js";
 import { pedir } from "../../services/http.js";
 import { formatearFechaInforme } from "../director/components/informes-section.js";
 import { InformeModal, propsAbrible } from "../../components/common/informe-modal.js";
+import { descargarAdjunto } from "../../utils/adjuntos.js";
 
 /* Informes y comunicados que Dirección dirigió a docentes.
 
@@ -15,16 +16,8 @@ const REFRESCO_MS = 60000;
 
 /* El adjunto viaja como data URL; se baja como Blob porque los navegadores
    limitan el tamaño de las data URL en un enlace. */
-async function guardarAdjunto({ nombre, dataUrl }) {
-  const blob = await (await fetch(dataUrl)).blob();
-  const direccion = URL.createObjectURL(blob);
-  const enlace = document.createElement("a");
-  enlace.href = direccion;
-  enlace.download = nombre;
-  document.body.appendChild(enlace);
-  enlace.click();
-  enlace.remove();
-  window.setTimeout(() => URL.revokeObjectURL(direccion), 10000);
+async function guardarAdjunto(archivo) {
+  descargarAdjunto(archivo);
 }
 
 function tamanoLegible(bytes) {

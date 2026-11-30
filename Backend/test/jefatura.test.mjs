@@ -271,3 +271,11 @@ test("rechaza grupos mal escritos, divisiones inexistentes y docentes sin nombre
   assert.equal(mal.status, 422);
   assert.equal((await pedir("/api/v1/jefatura/talleres/docentes", { quien: "director", method: "PUT", body: {} })).status, 422);
 });
+
+test("jefatura ve las planillas de asistencia (por ejemplo la de un grupo de taller) pero no las carga", async () => {
+  const ruta = `/api/v1/asistencias/planillas?curso=1-6&materia=${encodeURIComponent("Taller · Grupo 1.9")}&anio=2026&mes=11`;
+  const lectura = await pedir(ruta, { quien: "jefe_area" });
+  assert.equal(lectura.status, 200, JSON.stringify(lectura.cuerpo ?? lectura.body ?? ""));
+  const escritura = await pedir(ruta, { quien: "jefe_area", method: "PUT", body: { version: 0, registros: {} } });
+  assert.equal(escritura.status, 403);
+});

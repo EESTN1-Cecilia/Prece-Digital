@@ -2,7 +2,7 @@
    solo componentes de react-native. */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 import { PORTAL } from "../../theme/tokens.js";
 import { Icono } from "./iconos.js";
@@ -76,18 +76,38 @@ export function useDatos(cargar, dependencias = []) {
 }
 
 /* Pantalla con desplazamiento y "tirar para actualizar". */
-export function Pantalla({ children, refrescando = false, onRefrescar }) {
+/* Circulos bordo suaves del fondo, como en la web (difuminados con anillos
+   concentricos, porque React Native no tiene degradado radial). */
+function CirculoFondo({ tam, posicion }) {
   return h(
-    ScrollView,
-    {
-      style: estilos.pantalla,
-      contentContainerStyle: estilos.pantallaContenido,
-      keyboardShouldPersistTaps: "handled",
-      refreshControl: onRefrescar
-        ? h(RefreshControl, { refreshing: refrescando, onRefresh: onRefrescar, tintColor: PORTAL.bordo2, colors: [PORTAL.bordo2] })
-        : undefined
-    },
-    children
+    View,
+    { pointerEvents: "none", style: [estilos.circulo, { width: tam, height: tam, borderRadius: tam / 2 }, posicion] },
+    h(View, { style: [estilos.circuloAnillo, { width: tam * 0.72, height: tam * 0.72, borderRadius: tam * 0.36 }] },
+      h(View, { style: [estilos.circuloAnillo, { width: tam * 0.48, height: tam * 0.48, borderRadius: tam * 0.24 }] }))
+  );
+}
+
+export function Pantalla({ children, refrescando = false, onRefrescar }) {
+  /* En tablet el contenido no se estira de lado a lado: queda centrado con un ancho comodo. */
+  const { width } = useWindowDimensions();
+  const esTablet = width >= 700;
+  return h(
+    View,
+    { style: estilos.pantalla },
+    h(CirculoFondo, { tam: esTablet ? 520 : 340, posicion: { right: esTablet ? -200 : -150, top: 40 } }),
+    h(CirculoFondo, { tam: esTablet ? 460 : 300, posicion: { left: esTablet ? -200 : -150, bottom: -150 } }),
+    h(
+      ScrollView,
+      {
+        style: estilos.pantallaScroll,
+        contentContainerStyle: [estilos.pantallaContenido, esTablet && estilos.pantallaContenidoTablet],
+        keyboardShouldPersistTaps: "handled",
+        refreshControl: onRefrescar
+          ? h(RefreshControl, { refreshing: refrescando, onRefresh: onRefrescar, tintColor: PORTAL.bordo2, colors: [PORTAL.bordo2] })
+          : undefined
+      },
+      children
+    )
   );
 }
 
@@ -290,8 +310,12 @@ export function Aviso({ tipo = "error", children }) {
 }
 
 export const estilos = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: "#f7f4f4" },
+  pantalla: { flex: 1, backgroundColor: "#f7f4f4", overflow: "hidden" },
+  pantallaScroll: { flex: 1, backgroundColor: "transparent" },
   pantallaContenido: { padding: 16, gap: 14, paddingBottom: 36 },
+  pantallaContenidoTablet: { width: "100%", maxWidth: 900, alignSelf: "center", padding: 28, gap: 18 },
+  circulo: { position: "absolute", backgroundColor: "rgba(122, 37, 48, 0.05)", alignItems: "center", justifyContent: "center" },
+  circuloAnillo: { backgroundColor: "rgba(122, 37, 48, 0.045)", alignItems: "center", justifyContent: "center" },
   centro: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
   presionado: { opacity: 0.85 },
   deshabilitado: { opacity: 0.6 },
