@@ -54,7 +54,8 @@ export default function LoginView({ titulo = "Iniciar Sesión" }) {
 
     try {
       await iniciarSesion({ email: datos.email.trim(), password: datos.password });
-      window.location.hash = "#/inicio";
+      /* replace: el login no queda en el historial, asi "atras" no vuelve a el. */
+      window.location.replace("#/inicio");
     } catch (fallo) {
       setError(fallo);
       setErrores(fallo?.campos ?? {});
