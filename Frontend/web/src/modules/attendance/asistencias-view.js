@@ -23,22 +23,24 @@ const ESTADOS_ASISTENCIA = {
 
 const LETRAS_DIAS = ["DO", "LU", "MA", "MI", "JU", "VI", "SA"];
 
-/* Hoja de la planilla: A4 apaisada con 0,5 cm de margen en los cuatro lados.
-   El area util (287 x 200 mm) se calcula una vez y la planilla se ajusta para
+/* Hoja de la planilla: A4 apaisada con 1 cm de margen a la izquierda y 0,5 cm en
+   los otros lados. El area util (282 x 200 mm) se calcula una vez y la planilla se ajusta para
    ocupar toda esa area en UNA sola hoja. Si se imprime en otro papel, cambiar
    solo PAPEL_ANCHO_MM y PAPEL_ALTO_MM. */
 const MM_A_PX = 96 / 25.4;
 const PAPEL_ANCHO_MM = 297;
 const PAPEL_ALTO_MM = 210;
 const MARGEN_MM = 5;
-const AREA_ANCHO_PX = Math.floor((PAPEL_ANCHO_MM - 2 * MARGEN_MM) * MM_A_PX);
+/* Margen izquierdo un poco mayor (para abrochar / que la impresora no corte el borde). */
+const MARGEN_IZQ_MM = 10;
+const AREA_ANCHO_PX = Math.floor((PAPEL_ANCHO_MM - MARGEN_MM - MARGEN_IZQ_MM) * MM_A_PX);
 // 3 px de holgura abajo: evita que el redondeo del navegador cree una 2.a hoja en blanco
 const AREA_ALTO_PX = Math.floor((PAPEL_ALTO_MM - 2 * MARGEN_MM) * MM_A_PX) - 3;
 
 const ESTILO_IMPRESION_PLANILLA = `
   @page {
     size: ${PAPEL_ANCHO_MM}mm ${PAPEL_ALTO_MM}mm;
-    margin: ${MARGEN_MM}mm;
+    margin: ${MARGEN_MM}mm ${MARGEN_MM}mm ${MARGEN_MM}mm ${MARGEN_IZQ_MM}mm;
   }
   *, *::before, *::after {
     box-sizing: border-box !important;
@@ -615,7 +617,14 @@ export default function AsistenciasView({ modoDocente = false, grupoTaller = nul
       alumnos: planilla.alumnos || [],
       registros: planilla.registros || {},
       calcularTotalesAlumno,
-      balanceMensual
+      balanceMensual,
+      varones,
+      mujeres,
+      totalesDiarios,
+      observacionesPorAlumno: planilla.observacionesPorAlumno || {},
+      observacionesMes: planilla.observacionesMes || [],
+      esDocente,
+      firmaDocente: esDocente ? `${user?.nombre || "Docente"} (${cursoActual.materia || "Materia"})` : cursoActual.preceptor || ""
     }).catch(() => alert("No se pudo exportar la planilla a Excel."));
   };
 

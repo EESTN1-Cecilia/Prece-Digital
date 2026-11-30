@@ -77,7 +77,11 @@ export default function JefaturaDashboardView() {
     { etiqueta: "1°6", clave: "1-6" }
   ]);
   const [cursoParaAbrir, setCursoParaAbrir] = useState(null);
+  /* Pedido a la vista de talleres: abrir un curso o volver a la lista. `n` cambia
+     en cada clic, asi un segundo clic en el mismo boton tambien funciona. */
+  const [orden, setOrden] = useState(null);
   const botones = useRef({});
+  const panelRef = useRef(null);
 
   const cargarPendientes = useCallback(() => {
     let cancelado = false;
@@ -139,10 +143,26 @@ export default function JefaturaDashboardView() {
     }
   }, []);
 
+  /* Lleva la vista hasta el contenido de la pestana (queda debajo del aviso). */
+  const irAlPanel = useCallback(() => {
+    window.requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, []);
+
   const abrirCurso = useCallback((clave) => {
     setCursoParaAbrir(clave);
+    setOrden((previa) => ({ tipo: "curso", clave, n: (previa?.n ?? 0) + 1 }));
     elegir("talleres");
-  }, [elegir]);
+    irAlPanel();
+  }, [elegir, irAlPanel]);
+
+  /* "Ir a Cursos y Talleres": abre la pestana en la lista de cursos (cierra el
+     curso que estuviera abierto) y baja hasta ahi. */
+  const irATalleres = useCallback(() => {
+    setCursoParaAbrir(null);
+    setOrden((previa) => ({ tipo: "lista", clave: null, n: (previa?.n ?? 0) + 1 }));
+    elegir("talleres");
+    irAlPanel();
+  }, [elegir, irAlPanel]);
 
   /* Flechas, Inicio y Fin mueven entre pestanas, como en cualquier tablist. */
   const teclado = (evento, indice) => {
@@ -241,7 +261,7 @@ export default function JefaturaDashboardView() {
             {
               type: "button",
               className: "jf-aviso-top__boton-accion",
-              onClick: () => elegir("talleres")
+              onClick: irATalleres
             },
             "Ir a Cursos y Talleres →"
           )
@@ -274,10 +294,11 @@ export default function JefaturaDashboardView() {
     ),
     h(
       "div",
-      { className: "jf-contenido", role: "tabpanel", id: `jf-panel-${pestana.id}`, "aria-labelledby": `jf-pestana-${pestana.id}` },
+      { ref: panelRef, className: "jf-contenido", role: "tabpanel", id: `jf-panel-${pestana.id}`, "aria-labelledby": `jf-pestana-${pestana.id}`, style: { scrollMarginTop: "16px" } },
       h(pestana.vista, {
         escuela: user?.escuela || "E.E.S.T. N°1 Cecilia Berdichevsky",
         cursoSeleccionado: pestana.id === "talleres" ? cursoParaAbrir : null,
+        orden: pestana.id === "talleres" ? orden : null,
         onVolver: () => setCursoParaAbrir(null),
         onAsignacionGuardada: handleTalleresAsignados
       })

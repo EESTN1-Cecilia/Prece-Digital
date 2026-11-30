@@ -45,7 +45,9 @@ test("el catalogo compartido muestra el nombre visible Jefatura de Area", () => 
 });
 
 test("el rol conserva los permisos definidos en el backend", () => {
-  assert.equal(PERMISOS_JEFE.length, 42);
+  assert.equal(PERMISOS_JEFE.length, 43);
+  assert.ok(PERMISOS_JEFE.includes("attendance.read"), "ve las planillas de asistencia (listas de taller)");
+  assert.ok(!PERMISOS_JEFE.includes("attendance.write"), "pero no las carga");
   assert.ok(PERMISOS_JEFE.includes("identity.update"));
   assert.ok(!PERMISOS_JEFE.includes("identity.manage"));
   assert.ok(PERMISOS_JEFE.includes("planning.review"));

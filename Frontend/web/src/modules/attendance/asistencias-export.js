@@ -25,7 +25,7 @@ const BLANCO = [1, 1, 1];
 const n = (v) => Number(v.toFixed(2));
 const col = (c) => c.map(n).join(" ");
 
-function nombreArchivoAsistencias({ cursoActual, mesNombre, anio }, ext) {
+export function nombreArchivoAsistencias({ cursoActual, mesNombre, anio }, ext) {
   const curso = limpiarNombreArchivo(`${cursoActual?.curso ?? ""}_${cursoActual?.division ?? ""}`) || "curso";
   const mes = limpiarNombreArchivo(mesNombre || "mes");
   return `Asistencias_${curso}_${mes}_${anio || new Date().getFullYear()}.${ext}`;
@@ -174,53 +174,8 @@ export async function descargarAsistenciasPdf(datos) {
   dispararDescargaPdf(bytes, nombreArchivoAsistencias(datos, "pdf"));
 }
 
-export async function descargarAsistenciasExcel({
-  cursoActual = {},
-  mesNombre = "",
-  anio = new Date().getFullYear(),
-  diasMes = [],
-  alumnos = [],
-  registros = {},
-  calcularTotalesAlumno,
-  balanceMensual = {}
-}) {
-  const XLSX = await import("xlsx");
-  const filas = alumnos.map((al, idx) => {
-    const reg = registros?.[al.orden] || {};
-    const tot = calcularTotalesAlumno ? calcularTotalesAlumno(al.orden) : {};
-    const fila = {
-      "N°": al.orden ?? idx + 1,
-      "Apellido y Nombre": `${al.apellido || ""}, ${al.nombre || ""}`.replace(/^,\s*|,\s*$/g, "")
-    };
-    diasMes.forEach((d) => {
-      fila[`${d.numero} (${d.letra})`] = reg[d.numero] || "";
-    });
-    fila["Asistencia"] = tot.presentes ?? 0;
-    fila["Injust."] = tot.ausentesInjust ?? 0;
-    fila["Just."] = tot.ausentesJust ?? 0;
-    fila["Tarde"] = tot.tardes ?? 0;
-    fila["Total Inasist."] = tot.totalInasistencias ?? 0;
-    fila["% Asistencia"] = tot.porcentaje ?? "100%";
-    return fila;
-  });
-
-  const libro = XLSX.utils.book_new();
-  const hoja = XLSX.utils.json_to_sheet(filas);
-  hoja["!cols"] = [{ wch: 5 }, { wch: 28 }, ...diasMes.map(() => ({ wch: 5 })), { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 12 }, { wch: 12 }];
-  XLSX.utils.book_append_sheet(libro, hoja, "Asistencias");
-
-  const hojaBalance = XLSX.utils.json_to_sheet([
-    { Indicador: "Curso", Valor: `${cursoActual.curso || ""} ${cursoActual.division || ""}°` },
-    { Indicador: "Turno", Valor: cursoActual.turno || "" },
-    { Indicador: "Mes / Año", Valor: `${mesNombre} ${anio}` },
-    { Indicador: "Días hábiles", Valor: balanceMensual.diasHabiles ?? "" },
-    { Indicador: "Asistencia media", Valor: balanceMensual.asistenciaMedia ?? "" },
-    { Indicador: "% Asistencia mensual", Valor: balanceMensual.porcentajeAsistencia ?? "" },
-    { Indicador: "Total asistencias", Valor: balanceMensual.totalAsistencias ?? 0 },
-    { Indicador: "Total inasistencias", Valor: balanceMensual.totalInasistencias ?? 0 }
-  ]);
-  hojaBalance["!cols"] = [{ wch: 24 }, { wch: 22 }];
-  XLSX.utils.book_append_sheet(libro, hojaBalance, "Balance Mensual");
-
-  XLSX.writeFile(libro, nombreArchivoAsistencias({ cursoActual, mesNombre, anio }, "xlsx"));
+/* El Excel tiene el mismo diseño que la hoja para imprimir (ver asistencias-xlsx.js). */
+export async function descargarAsistenciasExcel(datos) {
+  const { descargarAsistenciasXlsx } = await import("./asistencias-xlsx.js");
+  return descargarAsistenciasXlsx(datos);
 }

@@ -11,21 +11,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { h, Cargando, Encabezado, ErrorCarga, EstadoBadge, Icono, Vacio, fechaCorta, useDatos } from "./componentes.js";
 import { obtenerArchivoNovedad, obtenerAsistencias, obtenerBoletin, obtenerNovedades } from "./portal-api.js";
+import { descargarAdjunto } from "../../utils/adjuntos.js";
 
 const REFRESCO_NOVEDADES_MS = 15000;
 
 /* El adjunto viaja como data URL; se baja como Blob porque los navegadores
    (sobre todo en celulares) limitan el tamaño de las data URL en un enlace. */
-async function guardarAdjunto({ nombre, dataUrl }) {
-  const blob = await (await fetch(dataUrl)).blob();
-  const direccion = URL.createObjectURL(blob);
-  const enlace = document.createElement("a");
-  enlace.href = direccion;
-  enlace.download = nombre;
-  document.body.appendChild(enlace);
-  enlace.click();
-  enlace.remove();
-  window.setTimeout(() => URL.revokeObjectURL(direccion), 10000);
+async function guardarAdjunto(archivo) {
+  descargarAdjunto(archivo);
 }
 
 const PERIODOS = [["c1", "1° cuatrimestre"], ["c2", "2° cuatrimestre"], ["final", "Calificación final"]];

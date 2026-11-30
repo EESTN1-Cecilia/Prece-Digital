@@ -563,6 +563,7 @@ function DetalleCurso({ division, grupos, escuela, docentesGrupo, onAsignacionGu
       try {
         window.dispatchEvent(new CustomEvent("prece:talleres-asignados", { detail: detalleEvento }));
       } catch {}
+      return true;
     } catch (err) {
       const texto = err?.mensaje || err?.message || "";
       setSync({
@@ -571,8 +572,18 @@ function DetalleCurso({ division, grupos, escuela, docentesGrupo, onAsignacionGu
           ? "El servidor que está corriendo todavía no tiene el guardado de talleres. Reiniciá la API (cerrá la terminal de npm run dev y volvé a abrirla) y tocá Reintentar."
           : texto || "No se pudo guardar la división en el sistema."
       });
+      return false;
     }
   }, [division.anio, division.division, division.clave, grupos, ordenados, asignacion, onAsignacionGuardada]);
+
+  /* Boton "Guardar Cambios": guarda la division tal como se ve y confirma con un mensaje. */
+  const [avisoGuardado, setAvisoGuardado] = useState(false);
+  const guardarCambios = useCallback(async () => {
+    const ok = await guardarEnSistema();
+    if (!ok) return;
+    setAvisoGuardado(true);
+    setTimeout(() => setAvisoGuardado(false), 4000);
+  }, [guardarEnSistema]);
 
   /* Agrupa cambios seguidos y vuelve a intentar tras una escritura anterior. */
   useEffect(() => {
@@ -744,7 +755,34 @@ function DetalleCurso({ division, grupos, escuela, docentesGrupo, onAsignacionGu
               "Volver a la división base"
             )
           )
-        : null
+        : null,
+      h(
+        "div",
+        { className: "jf-herramientas__guardar" },
+        h(
+          "span",
+          { className: `jf-herramientas__estado${avisoGuardado ? " is-ok" : ""}`, role: "status", "aria-live": "polite" },
+          sync.estado === "guardando"
+            ? "Guardando..."
+            : avisoGuardado
+              ? "✓ Cambios guardados correctamente."
+              : sync.estado === "error"
+                ? "No se pudo guardar. Probá de nuevo."
+                : pendientes > 0
+                  ? `Hay ${pendientes} ${pendientes === 1 ? "alumno" : "alumnos"} con cambios sin guardar.`
+                  : "Todo guardado."
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "jf-boton jf-boton--primario jf-boton--guardar",
+            disabled: sync.estado === "guardando",
+            onClick: guardarCambios
+          },
+          sync.estado === "guardando" ? "Guardando..." : "Guardar Cambios"
+        )
+      )
     ),
     h(
       "div",
@@ -853,7 +891,7 @@ function DetalleCurso({ division, grupos, escuela, docentesGrupo, onAsignacionGu
 
 /* ---------- Vista ---------- */
 
-export default function JefaturaTalleresView({ escuela = "E.E.S.T. N°1 Cecilia Berdichevsky", cursoSeleccionado = null, onVolver = null, onAsignacionGuardada = null } = {}) {
+export default function JefaturaTalleresView({ escuela = "E.E.S.T. N°1 Cecilia Berdichevsky", cursoSeleccionado = null, orden = null, onVolver = null, onAsignacionGuardada = null } = {}) {
   const [divisiones, setDivisiones] = useState(null);
   const [error, setError] = useState(null);
   const [seleccion, setSeleccion] = useState(cursoSeleccionado);
@@ -864,6 +902,12 @@ export default function JefaturaTalleresView({ escuela = "E.E.S.T. N°1 Cecilia 
       setSeleccion(cursoSeleccionado);
     }
   }, [cursoSeleccionado]);
+
+  /* Pedidos del aviso de Jefatura: abrir un curso o volver a la lista de cursos. */
+  useEffect(() => {
+    if (!orden) return;
+    setSeleccion(orden.tipo === "curso" ? orden.clave : null);
+  }, [orden]);
 
   /* Profes que la direccion asigno a cada grupo; si falla, se usan los de la planilla de horarios. */
   useEffect(() => {
