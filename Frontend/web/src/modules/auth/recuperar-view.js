@@ -5,7 +5,7 @@ import { h } from "../../layouts/site-layout.js";
    restablece la Direccion o la Secretaria. Esta pantalla se dibuja con el layout
    de acceso (sin menu de usuario ni "Cerrar sesion"), igual que el login. */
 
-const CORREO_SOPORTE = "Prece.Digital.Soporte@gmail.com";
+const CORREO_SOPORTE = "digitalprece@gmail.com";
 
 export default function RecuperarView() {
   return h(

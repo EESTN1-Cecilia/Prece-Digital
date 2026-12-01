@@ -1,8 +1,6 @@
 /* Cursos de la escuela (año, división, turno y tecnicatura). Refleja el catálogo
    del servidor (Backend/modules/students/catalogo.mjs); el servidor vuelve a validar. */
 
-import { PLANES_BOLETIN, claveMateria } from "../../../../Shared/src/planes-boletin.mjs";
-
 export const INFORMATICA = "Técnico en Informática";
 export const PROGRAMACION = "Técnico en Programación";
 
@@ -27,22 +25,6 @@ export function buscarCursoEscuela(anio, division) {
   return CURSOS_ESCUELA.find((curso) => curso.anio === Number(anio) && curso.division === String(division)) ?? null;
 }
 
-function normalizar(texto) {
-  return String(texto ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
-}
-
-/* Materias de taller (se dictan por grupo de taller, no a todo el curso):
-   - Ciclo Básico: los talleres del plan (Lenguajes Tecnológicos, Procedimientos
-     Técnicos y Sistemas Tecnológicos);
-   - Ciclo Superior: los laboratorios y el desarrollo de aplicaciones web;
-   - 7.° año: prácticas profesionalizantes, proyectos e instalación y mantenimiento. */
-export function esMateriaDeTaller(anio, materia) {
-  const nombre = normalizar(materia);
-  if (!nombre) return false;
-  const plan = PLANES_BOLETIN[Number(anio)];
-  const talleresBasico = new Set((plan?.tcoEspecifica ?? []).map(claveMateria));
-  if (talleresBasico.has(claveMateria(materia))) return true;
-  if (/^(LABORATORIO|TALLER)\b/.test(nombre) || nombre.includes("DESARROLLO DE APLICACIONES WEB")) return true;
-  if (Number(anio) === 7 && /^(PRACTICAS PROFESIONALIZANTES|PROYECTO|INSTALACION)/.test(nombre)) return true;
-  return false;
-}
+/* Materias de taller (se dictan por grupo de taller, no a todo el curso): la
+   regla vive en Shared para que el servidor y la web clasifiquen igual. */
+export { esMateriaDeTaller } from "../../../../Shared/src/materias-taller.mjs";

@@ -18,6 +18,7 @@ import studentRepository from "../modules/students/students.repository.mjs";
 import gradesRepository from "../modules/grades/grades.repository.mjs";
 import inasistenciasRepository from "../modules/inasistencias/inasistencias.repository.mjs";
 import attendanceAlertsRepository from "../modules/attendance-alerts/attendance-alerts.repository.mjs";
+import planillasRepository, { clavePlanilla } from "../modules/attendance/planillas.repository.mjs";
 import academicRecordsRepository from "../modules/academic-records/academic-records.repository.mjs";
 import { interpretarValor } from "../modules/grades/catalogo.mjs";
 import { verificarPadron } from "../modules/student-portal/student-verification.service.mjs";
@@ -339,17 +340,15 @@ test("las cuentas de alumno no aparecen en el listado de usuarios del personal",
 
 /* ---------------- Calculos academicos -------------------------------------- */
 
-test("el total de ausentes coincide con los registros de asistencia de cada alumno", async () => {
+test("el total de ausentes sale solo de la planilla oficial del preceptor", async () => {
   for (const alumno of studentRepository.all().filter((item) => item.isActive)) {
     const token = await alumnoConfigurado(alumno.dni);
     const { cuerpo } = await pedir("/api/v1/alumno/asistencias", { token });
 
-    /* Esperado, leido directo de los dos registros: dias distintos con ausencia
-       de jornada completa en el ciclo actual. */
-    const dias = new Set(inasistenciasRepository.list({ alumnoId: alumno.id }).filter((r) => r.anio === CICLO).map((r) => r.fecha));
-    const registros = attendanceAlertsRepository.listInasistencias({ alumnoId: alumno.id }).filter((r) => r.fecha.startsWith(String(CICLO)));
-    for (const registro of registros) if (registro.tipo === "ausente") dias.add(registro.fecha);
-    const tardes = registros.filter((r) => r.tipo === "tarde" && !dias.has(r.fecha)).length;
+    /* Esperado: las marcas de la planilla oficial del ciclo (A y J ausentes, T tardes). */
+    const registros = planillasRepository.registrosOficiales(alumno.id).filter((r) => r.fecha.startsWith(String(CICLO)));
+    const dias = new Set(registros.filter((r) => r.tipo === "ausente").map((r) => r.fecha));
+    const tardes = registros.filter((r) => r.tipo === "tarde").length;
 
     assert.equal(cuerpo.data.totales.ausentes, dias.size, `${alumno.id}: ausentes`);
     assert.equal(cuerpo.data.totales.llegadasTarde, tardes, `${alumno.id}: tardes`);
@@ -359,13 +358,24 @@ test("el total de ausentes coincide con los registros de asistencia de cada alum
   }
 });
 
-test("las llegadas tarde no se cuentan como ausentes completos", async () => {
-  const token = await alumnoConfigurado("45678901"); // alu-5: tres llegadas tarde registradas
+test("lo cargado fuera de la planilla del preceptor no se muestra; la planilla sí, presentes incluidos", async () => {
+  const token = await alumnoConfigurado("45678901"); // alu-5: tres llegadas tarde registradas fuera de la planilla
+  const antes = await pedir("/api/v1/alumno/asistencias", { token });
+  assert.equal(antes.cuerpo.data.totales.llegadasTarde, 0);
+  assert.equal(antes.cuerpo.data.totales.presentesDisponible, false);
+
+  const alumno = studentRepository.findById("alu-5");
+  const cursoId = `${alumno.curso}-${alumno.division}`;
+  planillasRepository.guardar(clavePlanilla({ cursoId, anio: CICLO, mes: 3 }), {
+    cursoId, materia: null, anio: CICLO, mes: 3,
+    registros: { "alu-5": { 2: "P", 3: "P", 4: "T", 5: "A", 6: "J", 9: "AT" } }
+  });
   const { cuerpo } = await pedir("/api/v1/alumno/asistencias", { token });
-  assert.equal(cuerpo.data.totales.llegadasTarde, 3);
-  assert.equal(cuerpo.data.totales.ausentes, 0);
-  assert.equal(cuerpo.data.totales.presentes, null);
-  assert.equal(cuerpo.data.totales.presentesDisponible, false);
+  assert.equal(cuerpo.data.totales.presentes, 2);
+  assert.equal(cuerpo.data.totales.llegadasTarde, 1);
+  assert.equal(cuerpo.data.totales.ausentes, 2);
+  assert.equal(cuerpo.data.totales.ausentesJustificados, 1);
+  assert.equal(cuerpo.data.totales.ausentesParciales, 1);
 });
 
 test("TEP y notas desaprobadas (6 o menos) se identifican desde las calificaciones registradas", async () => {
@@ -556,11 +566,15 @@ test("el boletin que ve el alumno es el mismo que ve el preceptor y refleja los 
   assert.deepEqual(delPreceptor.cuerpo.data.materias, delAlumno.cuerpo.data.materias);
   assert.deepEqual(delPreceptor.cuerpo.data.inasistencias, delAlumno.cuerpo.data.inasistencias);
 
-  /* La docente corrige una nota y preceptoria registra una ausencia: el alumno lo ve. */
+  /* La docente corrige una nota y preceptoria marca un ausente en su planilla: el alumno lo ve. */
   const docente = await loginPersonal("docente@prece.local", "Docente123!");
   assert.equal((await pedir("/api/v1/calificaciones/cal-2", { metodo: "PATCH", token: docente, cuerpo: { valor: "4" } })).status, 200);
-  const ausencia = await pedir("/api/v1/inasistencias", { metodo: "POST", token: preceptor, cuerpo: { alumnoId: "alu-1", fecha: `${CICLO}-10-05`, anio: CICLO, cuatrimestre: 2, motivo: "personal" } });
-  assert.equal(ausencia.status, 201, JSON.stringify(ausencia.cuerpo));
+  const alu1 = studentRepository.findById("alu-1");
+  const cursoAlu1 = `${alu1.curso}-${alu1.division}`;
+  const clave = clavePlanilla({ cursoId: cursoAlu1, anio: CICLO, mes: 10 });
+  const planilla = planillasRepository.buscar(clave) ?? { cursoId: cursoAlu1, materia: null, anio: CICLO, mes: 10, registros: {} };
+  planilla.registros["alu-1"] = { ...(planilla.registros["alu-1"] ?? {}), 5: "A" };
+  planillasRepository.guardar(clave, planilla);
 
   const despues = await pedir("/api/v1/alumno/boletin", { token });
   const matematica = despues.cuerpo.data.materias.find((materia) => materia.materiaId === "mat");

@@ -595,13 +595,8 @@ function Footer({ esLogin, onOpenDocumento }) {
           null,
           h(
             ContactLink,
-            { icon: "support", href: "mailto:Prece.Digital.Soporte@gmail.com" },
-            "Prece.Digital.Soporte@gmail.com"
-          ),
-          h(
-            ContactLink,
-            { icon: "email", href: "mailto:Prece.Digital@gmail.com" },
-            "Prece.Digital@gmail.com"
+            { icon: "email", href: "mailto:digitalprece@gmail.com" },
+            "digitalprece@gmail.com"
           ),
           h(ContactLink, { icon: "phone", href: "tel:+012345678" }, "+0 1234-5678")
         )

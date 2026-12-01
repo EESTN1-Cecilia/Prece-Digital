@@ -47,6 +47,7 @@ import * as reservationsController from "../modules/reservations/reservations.co
 import * as notificationsController from "../modules/notifications/notifications.controller.mjs";
 import * as devicesController from "../modules/devices/devices.controller.mjs";
 import * as curriculumController from "../modules/curriculum/curriculum.controller.mjs";
+import * as materiasCursoController from "../modules/materias-curso/materias-curso.controller.mjs";
 import * as academicController from "../modules/academic/academic.controller.mjs";
 import * as academicRecordsController from "../modules/academic-records/academic-records.controller.mjs";
 import * as annualManagementController from "../modules/annual-management/annual-management.controller.mjs";
@@ -570,6 +571,14 @@ const rutasDeclaradas = [
   { method: "GET", path: "/api/v1/devices", middlewares: [verifyToken], handler: devicesController.listarDispositivos },
   { method: "DELETE", path: "/api/v1/devices/:deviceId", middlewares: [verifyToken], handler: devicesController.desasociarDispositivo },
 
+  /* Materias por curso (SQL Server: materias_curso): ABM y carga del plan de estudios. */
+  { method: "GET", path: "/api/v1/materias-curso", middlewares: [verifyToken, required(P.ACADEMICS_READ)], handler: materiasCursoController.listar },
+  { method: "GET", path: "/api/v1/materias-curso/estado", middlewares: [verifyToken, required(P.ACADEMICS_READ)], handler: materiasCursoController.estado },
+  { method: "POST", path: "/api/v1/materias-curso/cargar-plan", middlewares: [verifyToken, required(P.ACADEMICS_WRITE)], handler: materiasCursoController.cargarPlan },
+  { method: "GET", path: "/api/v1/materias-curso/:materiaCursoId", middlewares: [verifyToken, required(P.ACADEMICS_READ)], handler: materiasCursoController.obtener },
+  { method: "POST", path: "/api/v1/materias-curso", middlewares: [verifyToken, required(P.ACADEMICS_WRITE)], handler: materiasCursoController.crear },
+  { method: "PATCH", path: "/api/v1/materias-curso/:materiaCursoId", middlewares: [verifyToken, required(P.ACADEMICS_WRITE)], handler: materiasCursoController.actualizar },
+  { method: "DELETE", path: "/api/v1/materias-curso/:materiaCursoId", middlewares: [verifyToken, required(P.ACADEMICS_WRITE)], handler: materiasCursoController.eliminar },
   { method: "POST", path: "/api/v1/curriculum/areas", middlewares: [verifyToken, required(P.CURRICULUM_WRITE)], handler: curriculumController.createArea },
   { method: "GET", path: "/api/v1/curriculum/areas", middlewares: [verifyToken, required(P.CURRICULUM_READ)], handler: curriculumController.listAreas },
   { method: "GET", path: "/api/v1/curriculum/areas/:areaId", middlewares: [verifyToken, required(P.CURRICULUM_READ)], handler: curriculumController.getArea },

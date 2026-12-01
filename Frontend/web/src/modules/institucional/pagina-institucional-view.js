@@ -3,8 +3,8 @@ import { h } from "../../layouts/site-layout.js";
 /* Paginas publicas del pie del sitio: Sobre Nosotros, Soporte, Privacidad y
    Contacto. Se ven sin iniciar sesion (rutas con `publica: true`). */
 
-const CORREO_SOPORTE = "Prece.Digital.Soporte@gmail.com";
-const CORREO_CONTACTO = "Prece.Digital@gmail.com";
+const CORREO_SOPORTE = "digitalprece@gmail.com";
+const CORREO_CONTACTO = "digitalprece@gmail.com";
 
 const PAGINAS = {
   nosotros: {
@@ -19,6 +19,10 @@ const PAGINAS = {
       [
         "Para quién es",
         "Para el personal de la escuela, y para que los alumnos y sus familias consulten su situación académica desde el portal del alumno."
+      ],
+      [
+        "Quiénes lo hicieron",
+        "Prece.Digital fue elaborado por alumnos de 7° año de la Tecnicatura en Programación, ciclo lectivo 2026, junto al docente Pablo Gareis."
       ]
     ]
   },
@@ -60,8 +64,7 @@ const PAGINAS = {
     titulo: "Contacto",
     intro: "Podés comunicarte con el equipo de Prece.Digital por estos medios.",
     bloques: [
-      ["Consultas generales", CORREO_CONTACTO],
-      ["Soporte técnico", CORREO_SOPORTE],
+      ["Consultas y soporte técnico", CORREO_CONTACTO],
       ["Escuela", "E.E.S.T. Nº 1 \"Cecilia Berdichevsky\" · Monte Grande, Esteban Echeverría"]
     ],
     correo: CORREO_CONTACTO

@@ -1,3 +1,4 @@
+import planillasRepository from "../attendance/planillas.repository.mjs";
 /* Portal del alumno: arma lo que ve el alumno autenticado a partir de los
    registros oficiales (ver student-portal.repository.mjs).
 
@@ -591,17 +592,21 @@ export function materiasCurriculares(alumno, matriculas, relacionesMateria) {
 /* Todo lo que el portal necesita de un alumno, leido en paralelo una sola vez
    por pedido. */
 async function fuentesDe(alumno) {
-  const [calificaciones, situaciones, inasistencias, registros, marcas, movimientos, matriculas, relaciones, taller] = await Promise.all([
+  const [calificaciones, situaciones, movimientos, matriculas, relaciones, taller] = await Promise.all([
     studentPortalRepository.calificacionesDe(alumno.id),
     studentPortalRepository.situacionesDe(alumno.id),
-    studentPortalRepository.inasistenciasDe(alumno.id),
-    studentPortalRepository.registrosAsistenciaDe(alumno.id),
-    studentPortalRepository.marcasPlanillaDe ? studentPortalRepository.marcasPlanillaDe(alumno.id) : [],
     studentPortalRepository.movimientosDe(alumno.id),
     studentPortalRepository.matriculasDe(alumno.id),
     studentPortalRepository.relacionesMateria(),
     studentPortalRepository.taller(alumno.tallerId)
   ]);
+
+  /* Asistencia: UNICAMENTE la planilla oficial de Preceptoria (la del curso, sin
+     materia). Presentes, ausentes, justificados, tardes y retiros salen de ahi y de
+     ningun otro registro, asi el alumno ve exactamente lo que cargo su preceptor. */
+  const inasistencias = [];
+  const registros = planillasRepository.registrosOficiales(alumno.id);
+  const marcas = planillasRepository.marcasOficiales(alumno.id);
 
   const curricular = materiasCurriculares(alumno, matriculas, relaciones);
   const asignaciones = curricular.divisionId

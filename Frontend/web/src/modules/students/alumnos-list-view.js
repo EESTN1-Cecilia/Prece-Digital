@@ -103,7 +103,7 @@ export default function AlumnosListView() {
     if (descargando) return;
     setDescargando(true);
     try {
-      const [{ data: todos }, XLSX] = await Promise.all([
+      const [{ data: todos }, { descargarNominaExcel }] = await Promise.all([
         StudentsService.getTodosLosAlumnos({
           q: debouncedStudentSearch,
           curso: selectedCurso,
@@ -114,7 +114,7 @@ export default function AlumnosListView() {
           sortBy,
           sortOrder
         }),
-        import("xlsx")
+        import("./nomina-excel.js")
       ]);
 
       if (!todos.length) {
@@ -122,25 +122,15 @@ export default function AlumnosListView() {
         return;
       }
 
-      const filas = todos.map((a, i) => ({
-        "N°": i + 1,
-        Apellido: a.apellido ?? "",
-        Nombre: a.nombre ?? "",
-        DNI: a.dni ?? "",
-        Curso: a.curso ?? "",
-        División: a.division ?? "",
-        Turno: a.turno ?? "",
-        "Grupo de taller": a.grupoTaller ?? "",
-        Condición: a.condicion ?? "",
-        Estado: a.estado ?? ""
-      }));
+      const filtros = [
+        selectedCurso ? `Curso: ${selectedCurso}` : null,
+        selectedDivision ? `Div: ${selectedDivision}°` : null,
+        selectedTurno ? `Turno: ${selectedTurno}` : null,
+        selectedEstado ? `Estado: ${selectedEstado}` : null,
+        selectedCondicion ? `Condición: ${selectedCondicion}` : null
+      ].filter(Boolean).join(" · ");
 
-      const hoja = XLSX.utils.json_to_sheet(filas);
-      hoja["!cols"] = [6, 22, 22, 14, 8, 10, 10, 16, 14, 12].map((wch) => ({ wch }));
-      hoja["!autofilter"] = { ref: hoja["!ref"] };
-      const libro = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(libro, hoja, "Nómina");
-      XLSX.writeFile(libro, `Nomina_alumnos_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      await descargarNominaExcel(todos, filtros);
     } catch (err) {
       alert(`No se pudo descargar la nómina: ${err?.message || "error desconocido"}`);
     } finally {

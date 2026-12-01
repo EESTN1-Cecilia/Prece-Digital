@@ -12,6 +12,7 @@ import { PLANES_BOLETIN } from "../../students/components/planes-boletin.js";
 import { sugerenciasDeMaterias } from "../../../utils/materias-sugeridas.js";
 import { buscarCursoEscuela, divisionesDeAnio, esMateriaDeTaller } from "../../../utils/cursos-escuela.js";
 import { gruposDeDivision } from "../../jefatura/talleres-cronograma.js";
+import { MateriasCursoSection } from "../../materias-curso/materias-curso-section.js";
 
 // Íconos auxiliares SVG
 function IconCheckShield({ className = "w-5 h-5", width = "20", height = "20" }) {
@@ -3079,7 +3080,8 @@ export function AsignacionesSection({ personal = [], onMostrarToast, subpestanaI
       [
         { id: "preceptores", label: "Preceptores", icon: IconUsers, count: preceptoresAsignadosCount },
         { id: "profesores", label: "Docentes", icon: IconGraduationCap, count: profesoresAsignadosCount },
-        { id: "talleres", label: "Grupos de taller", icon: IconUsers, count: talleresAsignados }
+        { id: "talleres", label: "Grupos de taller", icon: IconUsers, count: talleresAsignados },
+        { id: "materias", label: "Materias por curso", icon: IconCheckSquare, count: "ABM" }
       ].map((tab) =>
         h(
           "button",
@@ -4167,6 +4169,29 @@ export function AsignacionesSection({ personal = [], onMostrarToast, subpestanaI
       : null,
 
     // Grupos de taller (1.1, 1.3, ...) con su profe
+    subPestana === "materias"
+      ? h(
+          "div",
+          { className: "asignaciones-card" },
+          h(
+            "div",
+            { className: "asignaciones-card-header" },
+            h(
+              "div",
+              { className: "asignaciones-card-title-wrap" },
+              h(
+                "div",
+                { className: "asignaciones-header-icon-box" },
+                h(IconCheckSquare, { className: "w-5 h-5 text-blue-600", width: "22", height: "22" })
+              ),
+              h("h2", { className: "asignaciones-card-title" }, "Materias por curso")
+            ),
+            renderSubtabs()
+          ),
+          h(MateriasCursoSection, { onMostrarToast })
+        )
+      : null,
+
     subPestana === "talleres"
       ? h(
           "div",

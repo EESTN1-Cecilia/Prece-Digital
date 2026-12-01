@@ -15,6 +15,8 @@ import { imprimirBoletinesDeAlumnos, descargarBoletinesDeAlumnos } from "../bole
 import { estadoBoletinAlumno, estadoCalificacionMateria, useResumenCursos, ESTADOS_CALIFICACION } from "../boletin/use-resumen-cursos.js";
 import { alumnosDelGrupo, grupoDeCatedra } from "../../utils/grupo-taller.js";
 import { AlumnoMatrizModal } from "../students/alumno-matriz-wiew.js";
+import { MateriasCursoService } from "../materias-curso/materias-curso-service.js";
+import { unirConMateriasDelCurso } from "../materias-curso/materias-curso-datos.js";
 
 // Helper SVG Icons
 function IconSearch({ className = "w-4 h-4", width = "16", height = "16" }) {
@@ -228,20 +230,28 @@ export default function DashboardView() {
       /* Un preceptor ve solo los cursos que le asigno la Direccion: sus totales
          salen de sus alumnos (todas las paginas), no del resumen de la escuela. */
       const esPreceptor = (user?.roles ?? []).length > 0 && (user.roles ?? []).every((rol) => (rol?.id ?? rol) === "preceptor");
-      const [resSec, catedras, aluRes, divs, informesDir] = await Promise.all([
+      const [resSec, catedras, aluRes, divs, informesDir, materiasCurso] = await Promise.all([
         esPreceptor ? Promise.resolve(null) : SecretariaService.getDashboardData().catch(() => null),
         DirectorService.listarAsignacionesProfesores().catch(() => []),
         (esPreceptor ? StudentsService.getTodosLosAlumnos({}) : StudentsService.getAlumnos({ limit: 100 })).catch(() => ({ data: [] })),
         StudentsService.getDivisiones().catch(() => []),
-        DirectorService.listarInformes({ destinatario: "preceptores" }).catch(() => [])
+        DirectorService.listarInformes({ destinatario: "preceptores" }).catch(() => []),
+        /* Materias de cada curso guardadas en la base (dbo.materias_curso). */
+        MateriasCursoService.listar().then((r) => r?.data ?? []).catch(() => [])
       ]);
 
       const divisionesVisibles = Array.isArray(divs) ? divs : [];
       /* Un preceptor solo ve las cátedras de sus cursos asignados (las divisiones ya vienen recortadas). */
       const soloPreceptor = (user?.roles ?? []).length > 0 && (user.roles ?? []).every((rol) => (rol?.id ?? rol) === "preceptor");
       const clavesVisibles = new Set(divisionesVisibles.map((d) => `${String(d.anio ?? d.curso ?? "").replace(/\D/g, "")}-${String(d.division ?? d.numDivision ?? "").replace(/\D/g, "")}`));
-      const catedrasVisibles = (Array.isArray(catedras) ? catedras : []).filter(
-        (cat) => !soloPreceptor || clavesVisibles.has(`${String(cat.anio ?? "").replace(/\D/g, "")}-${String(cat.numDivision ?? cat.division ?? "").replace(/\D/g, "")}`)
+      const visible = (anio, division) => !soloPreceptor || clavesVisibles.has(`${String(anio ?? "").replace(/\D/g, "")}-${String(division ?? "").replace(/\D/g, "")}`);
+      /* Todas las materias del curso: las que tienen docente asignado y, desde la
+         base, las que todavia no tienen (aparecen como "Sin asignar"). */
+      const turnosPorCurso = new Map(divisionesVisibles.map((d) => [`${String(d.anio ?? d.curso ?? "").replace(/\D/g, "")}-${String(d.division ?? d.numDivision ?? "").replace(/\D/g, "")}`, d.turno ?? d.turnoAula ?? null]));
+      const catedrasVisibles = unirConMateriasDelCurso(
+        (Array.isArray(catedras) ? catedras : []).filter((cat) => visible(cat.anio, cat.numDivision ?? cat.division)),
+        (Array.isArray(materiasCurso) ? materiasCurso : []).filter((item) => visible(item.anio, item.division)),
+        turnosPorCurso
       );
 
       setDataSecretaria(resSec);
@@ -1133,7 +1143,7 @@ export default function DashboardView() {
                               "div",
                               { className: "preceptoria-docente-info" },
                               h("span", { className: "preceptoria-docente-name" }, nombreDocente),
-                              h("span", { className: "preceptoria-docente-email" }, prof?.email || "docente@escuela.edu.ar")
+                              h("span", { className: "preceptoria-docente-email" }, prof ? prof.email || "Sin correo cargado" : "Falta asignar docente")
                             )
                           )
                         ),
@@ -1154,7 +1164,9 @@ export default function DashboardView() {
                           null,
                           grupo
                             ? h("span", { className: "preceptoria-espacio preceptoria-espacio--taller" }, `Taller · Grupo ${grupo}`)
-                            : h("span", { className: "preceptoria-espacio" }, "Aula")
+                            : asig.tipo === "taller"
+                              ? h("span", { className: "preceptoria-espacio preceptoria-espacio--taller" }, "Taller")
+                              : h("span", { className: "preceptoria-espacio" }, "Aula")
                         ),
                         h(
                           "td",
