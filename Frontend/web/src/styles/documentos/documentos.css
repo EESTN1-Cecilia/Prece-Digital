@@ -1874,3 +1874,45 @@
 .doc-planilla-envivo--pausa { color: #b45309; }
 .doc-planilla-envivo--pausa .doc-planilla-envivo__punto { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2); }
 @media print { .doc-planilla-envivo { display: none; } }
+
+/* Valoración preliminar (TEA / TEP / TED): lista nativa, no la corta la tabla. */
+.doc-planilla-cell-valoracion {
+  width: 100%;
+  min-width: 52px;
+  height: 26px;
+  padding: 0 14px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 3px center;
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1e293b;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+}
+
+.doc-planilla-cell-valoracion:hover:not(:disabled),
+.doc-planilla-cell-valoracion:focus {
+  border-color: #2563eb;
+  background-color: #ffffff;
+  outline: none;
+}
+
+.doc-planilla-cell-valoracion:disabled {
+  cursor: not-allowed;
+  color: #94a3b8;
+}
+
+@media print {
+  .doc-planilla-cell-valoracion {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    height: auto !important;
+    font-size: 8px !important;
+  }
+}

@@ -7,6 +7,9 @@
 
 import { getStore } from "../../database/memory-store.mjs";
 
+/* Codigos de un dia en la planilla que se le muestran al alumno ("—" = sin clase). */
+const CODIGOS_DIA = new Set(["P", "A", "J", "T", "AT"]);
+
 const MARCAS = {
   A: { tipo: "ausente", justificada: false },
   J: { tipo: "ausente", justificada: true },
@@ -64,6 +67,25 @@ const planillasRepository = {
       }
     }
     return registros;
+  },
+
+  /* Todas las marcas de la planilla OFICIAL de un alumno, presentes incluidos:
+     [{ fecha: "2026-11-03", codigo: "P" }]. Es lo que ve el alumno dia por dia. */
+  marcasOficiales(alumnoId) {
+    const marcas = [];
+    for (const planilla of coleccion().values()) {
+      if (planilla.materia) continue;
+      const dias = planilla.registros?.[alumnoId];
+      if (!dias) continue;
+      for (const [dia, codigo] of Object.entries(dias)) {
+        if (!CODIGOS_DIA.has(codigo)) continue;
+        marcas.push({
+          fecha: `${planilla.anio}-${String(planilla.mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`,
+          codigo
+        });
+      }
+    }
+    return marcas.sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
   },
 
   /* Meses ("2026-11") que tienen planilla OFICIAL para el curso del alumno. En esos

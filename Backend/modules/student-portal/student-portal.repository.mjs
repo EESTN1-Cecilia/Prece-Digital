@@ -166,6 +166,11 @@ const studentPortalRepository = {
     return conPlanillaOficial(alumnoId, attendanceAlertsRepository.listInasistencias({ alumnoId }), planillasRepository.registrosOficiales(alumnoId));
   },
 
+  /* Marcas dia por dia de la planilla oficial (P, A, J, T, AT). */
+  marcasPlanillaDe(alumnoId) {
+    return planillasRepository.marcasOficiales(alumnoId);
+  },
+
   registrosAsistenciaPorAlumno() {
     const registros = agruparPor(attendanceAlertsRepository.listInasistencias({}), "alumnoId");
     const dePlanilla = agruparPor(planillasRepository.registrosOficiales(), "alumnoId");

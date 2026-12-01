@@ -39,6 +39,18 @@ export function promedioParciales(...notas) {
   if (!valores.length) return "";
   return String(Number((valores.reduce((a, b) => a + b, 0) / valores.length).toFixed(1)));
 }
+/* Valoracion preliminar segun la nota del cuatrimestre: 7 a 10 TEA, 6 o menos TEP,
+   1 o ausente TED. Sin nota no hay valoracion. */
+export function valoracionDeNota(valor) {
+  const texto = String(valor ?? "").trim().toUpperCase();
+  if (!texto || texto === "-") return "";
+  if (["A", "AUS", "AUSENTE"].includes(texto)) return "TED";
+  const nota = parseFloat(texto.replace(",", "."));
+  if (Number.isNaN(nota)) return "";
+  if (nota <= 1) return "TED";
+  return nota >= 7 ? "TEA" : "TEP";
+}
+
 function aNumeroParcial(v) {
   const n = parseFloat(String(v ?? "").replace(",", "."));
   return Number.isNaN(n) ? null : n;

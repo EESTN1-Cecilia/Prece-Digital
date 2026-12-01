@@ -10,6 +10,8 @@ import AsignacionesTalleres from "./asignaciones-talleres.js";
 import AsignacionesSuplencias from "./asignaciones-suplencias.js";
 import { PLANES_BOLETIN } from "../../students/components/planes-boletin.js";
 import { sugerenciasDeMaterias } from "../../../utils/materias-sugeridas.js";
+import { buscarCursoEscuela, divisionesDeAnio, esMateriaDeTaller } from "../../../utils/cursos-escuela.js";
+import { gruposDeDivision } from "../../jefatura/talleres-cronograma.js";
 
 // Íconos auxiliares SVG
 function IconCheckShield({ className = "w-5 h-5", width = "20", height = "20" }) {
@@ -1084,6 +1086,17 @@ function ModalAsignarPreceptor({ abierto, division, personal, todasLasDivisiones
  * Modal para asignar o reasignar un Profesor a una o varias Cátedras/Cursos
  */
 const FORM_NUEVA_VACIO = { abierto: false, anio: "", division: "", materia: "", materiaOtra: "", grupo: "", turno: "Mañana" };
+const AMBOS_GRUPOS = "__ambos";
+
+/* Grupos de taller que ya existen en un curso (los mismos que arma Jefatura: 4°3 -> 4.5 y 4.7). */
+function gruposDelCurso(anio, division) {
+  if (!anio || !division) return [];
+  return gruposDeDivision(Number(anio), String(division), divisionesDeAnio(anio).map((curso) => curso.division));
+}
+
+function turnoEtiqueta(turno) {
+  return turno === "tarde" ? "Tarde" : turno === "mañana" ? "Mañana" : turno ?? "Mañana";
+}
 
 /* Materias del plan de un año (todas las orientaciones), para elegir al agregar un curso. */
 function materiasDelAnio(anio) {
@@ -1551,16 +1564,30 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
     return [...set].sort((a, b) => a.localeCompare(b, "es"));
   }, [formNueva.anio, listaCatedras]);
 
+  /* Materia de taller: se asigna por grupo de taller del curso. Materia de aula: a todo el curso. */
+  const materiaElegida = (formNueva.materia === "__otra" ? formNueva.materiaOtra : formNueva.materia).trim();
+  const esOtraMateria = formNueva.materia === "__otra";
+  const materiaDeTaller = Boolean(materiaElegida) && esMateriaDeTaller(formNueva.anio, materiaElegida);
+  const gruposCursoNuevo = gruposDelCurso(formNueva.anio, formNueva.division);
+
   const agregarCatedraNueva = () => {
     setErrorNueva("");
     const anio = Number(formNueva.anio);
     const division = String(formNueva.division || "").replace(/\D/g, "");
-    const materia = (formNueva.materia === "__otra" ? formNueva.materiaOtra : formNueva.materia).trim().replace(/\s+/g, " ");
-    const grupo = formNueva.grupo.trim().replace(/\s+/g, " ");
+    const materia = materiaElegida.replace(/\s+/g, " ");
+    const grupoElegido = formNueva.grupo.trim().replace(/\s+/g, " ");
     if (!anio || anio < 1 || anio > 7) return setErrorNueva("Elegí el año del curso.");
     if (!division) return setErrorNueva("Elegí la división.");
     if (!materia) return setErrorNueva("Elegí o escribí la materia.");
-    if (materia.length > 120 || grupo.length > 40) return setErrorNueva("La materia o el grupo son demasiado largos.");
+    if (materiaDeTaller && gruposCursoNuevo.length > 0 && !grupoElegido) return setErrorNueva("Es una materia de taller: elegí el grupo de taller.");
+    if (materia.length > 120 || grupoElegido.length > 40) return setErrorNueva("La materia o el grupo son demasiado largos.");
+    const grupos = grupoElegido === AMBOS_GRUPOS ? gruposCursoNuevo : [materiaDeTaller || esOtraMateria ? grupoElegido : ""];
+    grupos.forEach((grupo) => agregarUnaCatedra({ anio, division, materia, grupo }));
+    setFormNueva((prev) => ({ ...FORM_NUEVA_VACIO, abierto: true, anio: prev.anio, turno: prev.turno }));
+    return undefined;
+  };
+
+  const agregarUnaCatedra = ({ anio, division, materia, grupo }) => {
 
     const mismo = (c) =>
       Number(c.anio) === anio &&
@@ -1572,8 +1599,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
       /* Ya esta en la grilla: se marca esa en vez de duplicarla. */
       setCursosSeleccionados((prev) => (prev.includes(existente.id) ? prev : [...prev, existente.id]));
       setDesplegadosMaterias((prev) => ({ ...prev, [existente.id]: true }));
-      setFormNueva((prev) => ({ ...FORM_NUEVA_VACIO, abierto: true, anio: prev.anio, turno: prev.turno }));
-      if (onMostrarToast) onMostrarToast(`${anio}°${division} · ${materia} ya estaba en la grilla: quedó marcada para este docente.`);
+      if (onMostrarToast) onMostrarToast(`${anio}°${division} · ${materia}${grupo ? ` (grupo ${grupo})` : ""} ya estaba en la grilla: quedó marcada para este docente.`);
       return undefined;
     }
 
@@ -1594,7 +1620,6 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
     setCursosSeleccionados((prev) => [...prev, nueva.id]);
     setConfigMaterias((prev) => ({ ...prev, [nueva.id]: { situacion: "", modulos: 0, docenteSuplido: "", fechaDesde: "", fechaHasta: "" } }));
     setDesplegadosMaterias((prev) => ({ ...prev, [nueva.id]: true }));
-    setFormNueva((prev) => ({ ...FORM_NUEVA_VACIO, abierto: true, anio: prev.anio, turno: prev.turno }));
     return undefined;
   };
 
@@ -1632,7 +1657,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
               h("span", null, "Año"),
               h(CustomSelect, {
                 value: formNueva.anio,
-                onChange: (val) => setFormNueva((prev) => ({ ...prev, anio: val, materia: "" })),
+                onChange: (val) => setFormNueva((prev) => ({ ...prev, anio: val, division: "", materia: "", grupo: "" })),
                 ariaLabel: "Año del curso",
                 options: [{ value: "", label: "Elegir..." }, ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: `${n}° Año` }))]
               })
@@ -1643,9 +1668,18 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
               h("span", null, "División"),
               h(CustomSelect, {
                 value: formNueva.division,
-                onChange: (val) => setFormNueva((prev) => ({ ...prev, division: val })),
+                onChange: (val) => setFormNueva((prev) => {
+                  const curso = buscarCursoEscuela(prev.anio, val);
+                  return { ...prev, division: val, grupo: "", turno: curso ? turnoEtiqueta(curso.turno) : prev.turno };
+                }),
                 ariaLabel: "División",
-                options: [{ value: "", label: "Elegir..." }, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `${n}°` }))]
+                options: [
+                  { value: "", label: formNueva.anio ? "Elegir..." : "Primero elegí el año" },
+                  ...divisionesDeAnio(formNueva.anio).map((curso) => ({
+                    value: curso.division,
+                    label: `${curso.division}°${curso.tecnicatura ? ` · ${curso.tecnicatura.replace("Técnico en ", "")}` : ""}`
+                  }))
+                ]
               })
             ),
             h(
@@ -1654,7 +1688,7 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
               h("span", null, "Materia"),
               h(CustomSelect, {
                 value: formNueva.materia,
-                onChange: (val) => setFormNueva((prev) => ({ ...prev, materia: val })),
+                onChange: (val) => setFormNueva((prev) => ({ ...prev, materia: val, grupo: "" })),
                 ariaLabel: "Materia",
                 options: [
                   { value: "", label: formNueva.anio ? "Elegir..." : "Primero elegí el año" },
@@ -1685,19 +1719,33 @@ function ModalAsignarProfesor({ abierto, catedra, personal, alCerrar, alGuardar,
                   )
                 )
               : null,
-            h(
-              "label",
-              { className: "asignaciones-agregar__campo" },
-              h("span", null, "Grupo de taller (opcional)"),
-              h("input", {
-                type: "text",
-                className: "asignaciones-agregar__input",
-                value: formNueva.grupo,
-                maxLength: 40,
-                placeholder: "Ej.: 4.5",
-                onChange: (e) => setFormNueva((prev) => ({ ...prev, grupo: e.target.value }))
-              })
-            ),
+            /* Taller: grupos que ya existen en el curso elegido. Aula: se dicta a todo el curso. */
+            materiaDeTaller || esOtraMateria
+              ? h(
+                  "label",
+                  { className: "asignaciones-agregar__campo" },
+                  h("span", null, materiaDeTaller ? "Grupo de taller" : "Grupo de taller (si es de taller)"),
+                  gruposCursoNuevo.length
+                    ? h(CustomSelect, {
+                        value: formNueva.grupo,
+                        onChange: (val) => setFormNueva((prev) => ({ ...prev, grupo: val })),
+                        ariaLabel: "Grupo de taller",
+                        options: [
+                          { value: "", label: materiaDeTaller ? "Elegir grupo..." : "Sin grupo (materia de aula)" },
+                          ...gruposCursoNuevo.map((g) => ({ value: g, label: `Grupo ${g}` })),
+                          { value: AMBOS_GRUPOS, label: `Los dos grupos (${gruposCursoNuevo.join(" y ")})` }
+                        ]
+                      })
+                    : h("span", { className: "asignaciones-agregar__nota" }, formNueva.division ? "Este curso no tiene grupos de taller." : "Primero elegí la división.")
+                )
+              : materiaElegida
+                ? h(
+                    "div",
+                    { className: "asignaciones-agregar__campo" },
+                    h("span", null, "Grupo de taller"),
+                    h("span", { className: "asignaciones-agregar__nota" }, "Materia de aula: se asigna a todo el curso.")
+                  )
+                : null,
             h(
               "label",
               { className: "asignaciones-agregar__campo" },

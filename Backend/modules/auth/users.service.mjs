@@ -3,7 +3,7 @@
 
 import { registrarCatedrasDeDocente, sincronizarDocentes } from "../teachers/catedras.service.mjs";
 import { getStore } from "../../database/memory-store.mjs";
-import { personalRelacional } from "../../database/personal-sqlserver.mjs";
+import { esPersonal, personalRelacional } from "../../database/personal-sqlserver.mjs";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { userRepository } from "../../database/repositories/user.repository.mjs";
@@ -418,8 +418,20 @@ export const usersService = {
     }
 
     revokeUserSessions(id);
+    /* El personal vive en SQL Server: la baja se anota para que la sincronizacion
+       desactive la cuenta en la base. Sin esto, al reiniciar el servidor la cuenta
+       vuelve a cargarse desde las tablas y "reaparece". */
+    const registro = userRepository.findById(id, { includeInactive: true });
+    if (registro?.email && esPersonal(registro)) {
+      const store = getStore();
+      store.personalBajas ??= [];
+      store.personalBajas.push({ email: registro.email, fecha: new Date().toISOString() });
+    }
     userRepository.remove(id);
     sincronizarDocentes();
+    if (personalRelacional) {
+      personalRelacional.sincronizar(getStore()).catch((error) => console.error(`[personal] no se pudo guardar la baja de ${registro?.email}: ${error.message}`));
+    }
     return userRepository.publicView(usuario);
   }
 };

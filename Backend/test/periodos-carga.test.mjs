@@ -61,12 +61,12 @@ const estado = (cuerpo, id) => cuerpo.data.periodos.find((periodo) => periodo.id
 
 /* ---------------- Consulta y cambio de estado ----------------------------- */
 
-test("por defecto los cuatro periodos estan habilitados", async () => {
+test("por defecto los cinco periodos estan habilitados", async () => {
   const { status, cuerpo } = await pedir("GET", `/api/v1/calificaciones/periodos?anio=${CICLO}`, "docente");
 
   assert.equal(status, 200);
   assert.equal(cuerpo.data.anio, CICLO);
-  assert.deepEqual(cuerpo.data.periodos.map((periodo) => periodo.id), ["cuatrimestre1", "cuatrimestre2", "diciembre", "febrero"]);
+  assert.deepEqual(cuerpo.data.periodos.map((periodo) => periodo.id), ["cuatrimestre1", "cuatrimestre2", "intensificacion1", "diciembre", "febrero"]);
   assert.ok(cuerpo.data.periodos.every((periodo) => periodo.habilitado === true));
 });
 
@@ -216,4 +216,12 @@ test("bloquear diciembre y febrero frena las instancias de intensificacion", asy
 
   await bloquear({ febrero: false });
   assert.equal((await guardarBoletin("secretario", { Historia: { febrero: "9" } })).status, 409);
+});
+
+test("la intensificación del 1° cuatrimestre se bloquea aparte del 2° cuatrimestre", async () => {
+  const { periodoDeCarga } = await import("../modules/grades/catalogo.mjs");
+  assert.equal(periodoDeCarga({ cuatrimestre: 2, tipoEvaluacion: "recuperatorio", periodo: "Intensificación 1er cuatrimestre" }), "intensificacion1");
+  assert.equal(periodoDeCarga({ cuatrimestre: 2, tipoEvaluacion: "escrito", periodo: "Informe 2" }), "cuatrimestre2");
+  assert.equal(periodoDeCarga({ cuatrimestre: null, tipoEvaluacion: "recuperatorio", periodo: "Febrero" }), "febrero");
+  assert.equal(periodoDeCarga({ cuatrimestre: null, tipoEvaluacion: "escrito", periodo: "Diciembre" }), "diciembre");
 });

@@ -100,7 +100,48 @@ const TIPO_DESDE_REGISTRO = {
      - attendance-alerts: registro por tipo (ausente, tarde, media falta).
    Si el mismo dia aparece en ambos, vale el de inasistencias y la diferencia
    se devuelve en `conflictos` para que la revise preceptoria. */
-export function armarAsistencias(alumno, { inasistencias = [], registros = [] }, { anio } = {}) {
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+/* Codigo de planilla de un registro del detalle (para meses sin planilla oficial). */
+function codigoDeRegistro(item) {
+  if (item.tipo === TIPOS_ASISTENCIA.tarde.valor) return "T";
+  if (item.tipo === TIPOS_ASISTENCIA.parcial.valor) return "AT";
+  return item.justificacion === "justificada" ? "J" : "A";
+}
+
+/* Asistencia mes a mes, dia por dia, como la planilla del preceptor: P, A, J, T y AT.
+   Los meses con planilla oficial muestran todas sus marcas (presentes incluidos);
+   los otros, solo los registros cargados. */
+function armarCalendario(marcas, detalle) {
+  const meses = new Map();
+  const mesDe = (fecha) => String(fecha).slice(0, 7);
+  const asegurar = (clave, conPlanilla) => {
+    if (!meses.has(clave)) {
+      const [anio, mes] = clave.split("-").map(Number);
+      meses.set(clave, { mes: clave, etiqueta: `${MESES[mes - 1]} ${anio}`, conPlanilla, dias: new Map() });
+    }
+    return meses.get(clave);
+  };
+
+  for (const marca of marcas) {
+    asegurar(mesDe(marca.fecha), true).dias.set(marca.fecha, marca.codigo);
+  }
+  for (const item of detalle) {
+    const mes = asegurar(mesDe(item.fecha), false);
+    if (!mes.conPlanilla && !mes.dias.has(item.fecha)) mes.dias.set(item.fecha, codigoDeRegistro(item));
+  }
+
+  return [...meses.values()]
+    .sort((a, b) => (a.mes < b.mes ? 1 : -1))
+    .map((mes) => {
+      const dias = [...mes.dias.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([fecha, codigo]) => ({ fecha, dia: Number(fecha.slice(8, 10)), codigo }));
+      const resumen = { P: 0, A: 0, J: 0, T: 0, AT: 0 };
+      for (const { codigo } of dias) resumen[codigo] = (resumen[codigo] ?? 0) + 1;
+      return { mes: mes.mes, etiqueta: mes.etiqueta, conPlanilla: mes.conPlanilla, dias, resumen };
+    });
+}
+
+export function armarAsistencias(alumno, { inasistencias = [], registros = [], marcas = [] }, { anio } = {}) {
   const porFecha = new Map();
   const conflictos = [];
 
@@ -183,6 +224,7 @@ export function armarAsistencias(alumno, { inasistencias = [], registros = [] },
   }
 
   const ausentes = porTipo[TIPOS_ASISTENCIA.ausente.valor];
+  const marcasDelAnio = marcas.filter((marca) => !anio || Number(String(marca.fecha).slice(0, 4)) === anio);
 
   return {
     totales: {
@@ -197,11 +239,13 @@ export function armarAsistencias(alumno, { inasistencias = [], registros = [] },
       llegadasTarde: porTipo[TIPOS_ASISTENCIA.tarde.valor].total,
       /* El backend solo registra ausencias, tardes y retiros: no hay registro de
          presentes del que contar, asi que no se informa un numero estimado. */
-      presentes: null,
-      presentesDisponible: false
+      /* Presentes: los dias marcados con P en la planilla oficial del preceptor. */
+      presentes: marcasDelAnio.length > 0 ? marcasDelAnio.filter((marca) => marca.codigo === "P").length : null,
+      presentesDisponible: marcasDelAnio.length > 0
     },
     porTipo,
     detalle,
+    calendario: armarCalendario(marcasDelAnio, detalle),
     conflictos
   };
 }
@@ -306,7 +350,9 @@ export function armarCalificaciones(alumno, { calificaciones = [], situaciones =
       calificacionFinal: periodos.final.resultado,
       estadoActual: vigente ? vigente.estado : ESTADOS_CALIFICACION.sinCalificacion.valor,
       estadoActualEtiqueta: etiquetaEstado(vigente ? vigente.estado : ESTADOS_CALIFICACION.sinCalificacion.valor),
-      tieneTep: resultados.some((resultado) => resultado.estado === ESTADOS_CALIFICACION.tep.valor),
+      /* TEP: valoracion TEP cargada o materia desaprobada hoy (6 o menos sin aprobar todavia). */
+      tieneTep: resultados.some((resultado) => resultado.estado === ESTADOS_CALIFICACION.tep.valor)
+        || vigente?.estado === ESTADOS_CALIFICACION.debajoDe6.valor,
       tieneDebajoDe6: resultados.some((resultado) => resultado.estado === ESTADOS_CALIFICACION.debajoDe6.valor),
       situacionOficial: situacion
         ? {
@@ -327,9 +373,33 @@ export function armarCalificaciones(alumno, { calificaciones = [], situaciones =
     totales: {
       materias: materias.length,
       conTep: materias.filter((materia) => materia.tieneTep).length,
-      debajoDe6: materias.filter((materia) => materia.tieneDebajoDe6).length
+      debajoDe6: materias.filter((materia) => materia.tieneDebajoDe6).length,
+      desaprobadas: contarDesaprobadas(materias).total,
+      etapaDesaprobadas: contarDesaprobadas(materias).etapa
     }
   };
+}
+
+/* Materias desaprobadas (6 o menos, TEP o TED) segun la etapa del ciclo. El conteo
+   se reinicia en cada etapa:
+     - 1er cuatrimestre: cuenta la nota del 1er cuatrimestre;
+     - 2do cuatrimestre (desde agosto o apenas hay alguna nota del 2do): cuenta la
+       nota del 2do; las materias sin nota del 2do todavia no cuentan;
+     - nota final: si la materia ya tiene diciembre, febrero o calificacion anual,
+       cuenta esa (en la intensificacion se aprueba con 4). */
+export function contarDesaprobadas(materias, { fecha = new Date() } = {}) {
+  const hayNotasDelSegundo = materias.some((materia) => materia.periodos?.c2?.resultado);
+  const etapa = hayNotasDelSegundo || fecha.getMonth() >= 7 ? "c2" : "c1";
+  const desaprobada = (resultado) => Boolean(resultado) && resultado.estado !== ESTADOS_CALIFICACION.aprobada.valor;
+
+  let total = 0;
+  for (const materia of materias) {
+    const p = materia.periodos ?? {};
+    const finalCargado = p.final?.resultado && p.final.resultado.tipoEvaluacion !== "promedio_anual" ? p.final.resultado : null;
+    const definitiva = p.febrero?.resultado ?? p.diciembre?.resultado ?? finalCargado;
+    if (definitiva ? desaprobada(definitiva) : desaprobada(p[etapa]?.resultado)) total += 1;
+  }
+  return { total, etapa: etapa === "c1" ? "1er cuatrimestre" : "2do cuatrimestre" };
 }
 
 function promedioAnual(periodos) {
@@ -500,11 +570,12 @@ export function materiasCurriculares(alumno, matriculas, relacionesMateria) {
 /* Todo lo que el portal necesita de un alumno, leido en paralelo una sola vez
    por pedido. */
 async function fuentesDe(alumno) {
-  const [calificaciones, situaciones, inasistencias, registros, movimientos, matriculas, relaciones, taller] = await Promise.all([
+  const [calificaciones, situaciones, inasistencias, registros, marcas, movimientos, matriculas, relaciones, taller] = await Promise.all([
     studentPortalRepository.calificacionesDe(alumno.id),
     studentPortalRepository.situacionesDe(alumno.id),
     studentPortalRepository.inasistenciasDe(alumno.id),
     studentPortalRepository.registrosAsistenciaDe(alumno.id),
+    studentPortalRepository.marcasPlanillaDe ? studentPortalRepository.marcasPlanillaDe(alumno.id) : [],
     studentPortalRepository.movimientosDe(alumno.id),
     studentPortalRepository.matriculasDe(alumno.id),
     studentPortalRepository.relacionesMateria(),
@@ -516,7 +587,7 @@ async function fuentesDe(alumno) {
     ? await studentPortalRepository.asignacionesDeDivision({ cursoId: curricular.cursoId, divisionId: curricular.divisionId })
     : [];
 
-  return { calificaciones, situaciones, inasistencias, registros, movimientos, matriculas, curricular, asignaciones, taller };
+  return { calificaciones, situaciones, inasistencias, registros, marcas, movimientos, matriculas, curricular, asignaciones, taller };
 }
 
 function aniosConRegistros(fuentes, cicloActual) {
@@ -550,6 +621,8 @@ export function armarResumen(alumno, fuentes, { cicloActual }) {
   return {
     ausentes: asistencias.totales.ausentes,
     materiasConTep: calificaciones.totales.conTep,
+    materiasDesaprobadas: calificaciones.totales.desaprobadas,
+    etapaDesaprobadas: calificaciones.totales.etapaDesaprobadas,
     materiasDebajoDe6: calificaciones.totales.debajoDe6,
     materiasAprobadas: calificaciones.materias.filter((materia) => materia.estadoActual === ESTADOS_CALIFICACION.aprobada.valor).length,
     previasPendientes: previas.pendientes.length
@@ -619,6 +692,7 @@ export const studentPortalService = {
     const anios = new Set([cicloActual]);
     for (const registro of fuentes.inasistencias) anios.add(registro.anio);
     for (const registro of fuentes.registros) anios.add(Number(String(registro.fecha).slice(0, 4)));
+    for (const marca of fuentes.marcas ?? []) anios.add(Number(String(marca.fecha).slice(0, 4)));
     const disponibles = [...anios].filter((anio) => anio <= cicloActual).sort((a, b) => b - a);
     const anio = leerAnio(query, cicloActual);
     const resultado = armarAsistencias(alumno, fuentes, { anio });
@@ -632,6 +706,7 @@ export const studentPortalService = {
       totales: resultado.totales,
       porTipo: resultado.porTipo,
       detalle: resultado.detalle,
+      calendario: resultado.calendario,
       reglaComputo: REGLA_COMPUTO_ASISTENCIA
     };
   },
@@ -681,6 +756,8 @@ export const studentPortalService = {
       totales: {
         conTep: calificaciones.totales.conTep,
         debajoDe6: calificaciones.totales.debajoDe6,
+        desaprobadas: calificaciones.totales.desaprobadas,
+        etapaDesaprobadas: calificaciones.totales.etapaDesaprobadas,
         pendientes: previas.pendientes.length,
         aprobadas: filas.filter((fila) => fila.estado === ESTADOS_CALIFICACION.aprobada.valor).length
       },

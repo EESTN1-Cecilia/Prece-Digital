@@ -14,7 +14,7 @@ const SOMBRA = { shadowColor: "#40141c", shadowOpacity: 0.08, shadowRadius: 14, 
 export const h = React.createElement;
 
 /* Cada cuanto se vuelven a pedir los datos del alumno (notas, faltas, avisos). */
-export const REFRESCO_MS = 15000;
+export const REFRESCO_MS = 8000;
 
 /* Carga datos del Backend. Ignora respuestas de pantallas ya cerradas. */
 export function useDatos(cargar, dependencias = []) {
@@ -43,7 +43,7 @@ export function useDatos(cargar, dependencias = []) {
   const recargar = useCallback(() => setVersion((valor) => valor + 1), []);
 
   /* Tiempo real: lo que cargan docentes y preceptores aparece solo. Se vuelve a
-     pedir cada 15 s mientras la app esta en pantalla y apenas vuelve al frente
+     pedir cada 8 s mientras la app esta en pantalla y apenas vuelve al frente
      (por ejemplo, al abrirla despues de minimizarla). El refresco es silencioso:
      no muestra el indicador de carga y, si falla, conserva lo que ya se veia. */
   useEffect(() => {

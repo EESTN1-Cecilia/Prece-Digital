@@ -6,7 +6,7 @@ import { useUsuarioActual } from "../../estado/index.js";
 import { StudentsService } from "../students/students-service.js";
 import { PLANES_BOLETIN } from "../students/components/boletin-digital-modal.js";
 import { descargarPlanillaPdf } from "./planilla-pdf.js";
-import { calcularMetricas, promedioParciales, resumenCurso } from "./planilla-estructura.js";
+import { calcularMetricas, promedioParciales, resumenCurso, valoracionDeNota } from "./planilla-estructura.js";
 import { descargarPlanillaXlsx } from "./planilla-xlsx.js";
 import { BoletinOficialService } from "../boletin/boletin-oficial-service.js";
 import { buscarNota, recalcularNota } from "../boletin/boletin-oficial-datos.js";
@@ -340,8 +340,9 @@ export function PlanillaCalificacionesModal({
       let v2 = detalle.v2 || (esConcepto(rawC2) ? rawC2.toUpperCase() : "");
 
       // Sugerir valoraciones iniciales si hay nota
-      if (c1 && !v1) v1 = parseFloat(c1) >= 7 ? "TEA" : "TEP";
-      if (c2 && !v2) v2 = parseFloat(c2) >= 7 ? "TEA" : "TEP";
+      /* Con nota, la valoracion sale de la regla institucional (7 a 10 TEA, 6 o menos TEP, 1 TED). */
+      if (c1 && valoracionDeNota(c1)) v1 = valoracionDeNota(c1);
+      if (c2 && valoracionDeNota(c2)) v2 = valoracionDeNota(c2);
 
       const clavesPrevias = Object.keys(registro?.notas || {}).filter((k) =>
         claves.some((c) => k.toUpperCase() === c.toUpperCase())
@@ -525,28 +526,29 @@ export function PlanillaCalificacionesModal({
           const prom1 = promedioParciales(updated.p1, updated.p2, updated.p5);
           if (prom1) {
             updated.c1 = prom1;
-            if (!e.v1) updated.v1 = parseFloat(prom1) >= 7 ? "TEA" : "TEP";
+            /* La valoracion sigue a la nota: 7 a 10 TEA, 6 o menos TEP, 1 TED. */
+            updated.v1 = valoracionDeNota(prom1);
           }
         }
         if (["p3", "p4", "p6"].includes(field)) {
           const prom2 = promedioParciales(updated.p3, updated.p4, updated.p6);
           if (prom2) {
             updated.c2 = prom2;
-            if (!e.v2) updated.v2 = parseFloat(prom2) >= 7 ? "TEA" : "TEP";
+            updated.v2 = valoracionDeNota(prom2);
           }
         }
 
         // Sugerir valoraciones preliminares
         if (field === "c1" && value) {
           const num = parseFloat(value);
-          if (!isNaN(num) && (!e.v1 || e.v1 === "-")) {
-            updated.v1 = num >= 7 ? "TEA" : "TEP";
+          if (!isNaN(num) || /^aus/i.test(String(value).trim()) || String(value).trim().toUpperCase() === "A") {
+            updated.v1 = valoracionDeNota(value);
           }
         }
         if (field === "c2" && value) {
           const num = parseFloat(value);
-          if (!isNaN(num) && (!e.v2 || e.v2 === "-")) {
-            updated.v2 = num >= 7 ? "TEA" : "TEP";
+          if (!isNaN(num) || /^aus/i.test(String(value).trim()) || String(value).trim().toUpperCase() === "A") {
+            updated.v2 = valoracionDeNota(value);
           }
         }
 
@@ -587,6 +589,22 @@ export function PlanillaCalificacionesModal({
     try {
       const aGuardar = estudiantes.filter((st) => !st.bloqueado);
       const vacio = (valor) => (valor === "-" ? "" : String(valor ?? "").trim());
+
+      /* Antes de enviar: cada nota tiene que ser de 1 a 10 o TEA/TEP/TED. */
+      const notaValida = (valor) => {
+        const texto = vacio(valor).replace(",", ".");
+        if (!texto || /^(TEA|TEP|TED)$/i.test(texto)) return true;
+        const numero = Number(texto);
+        return Number.isFinite(numero) && numero >= 1 && numero <= 10;
+      };
+      const COLUMNAS_NOTA = [["c1", "1° Cuatr."], ["c2", "2° Cuatr."], ["i1", "Int. 1° Cua."], ["dic", "Dic."], ["feb", "Feb."]];
+      const invalidas = aGuardar.flatMap((st) => COLUMNAS_NOTA
+        .filter(([campo]) => !notaValida(st[campo]))
+        .map(([campo, nombre]) => `${st.apellido}, ${st.nombre} (${nombre}: "${vacio(st[campo])}")`));
+      if (invalidas.length > 0) {
+        avisar(`Revisá estas notas, tienen que ir de 1 a 10: ${invalidas.slice(0, 3).join("; ")}${invalidas.length > 3 ? "…" : ""}`, 8000, "error");
+        return;
+      }
 
       for (const st of aGuardar) {
         const notasPayload = {
@@ -630,7 +648,8 @@ export function PlanillaCalificacionesModal({
       avisar("Datos guardados correctamente. Ya los ven el Boletín Oficial, Preceptoría y el portal del alumno.", 4500);
     } catch (e) {
       console.error("Error al guardar calificaciones:", e);
-      avisar(`No se guardaron las calificaciones: ${e?.mensaje ?? "intentá de nuevo."}`, 7000, "error");
+      const detalle = e?.campos ? Object.values(e.campos).filter(Boolean)[0] : null;
+      avisar(`No se guardaron las calificaciones: ${detalle ?? e?.mensaje ?? "intentá de nuevo."}`, 7000, "error");
     } finally {
       setGuardando(false);
     }
@@ -1129,18 +1148,11 @@ export function PlanillaCalificacionesModal({
                       h(
                         "td",
                         { style: { padding: "2px" } },
-                        h(CustomSelect, {
-                          className: "doc-planilla-cell-select",
-                          disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre1,
-                          value: e.v1 || "-",
-                          ariaLabel: `Valoración preliminar 1°C de ${e.apellido}`,
-                          options: [
-                            { value: "-", label: "-" },
-                            { value: "TEA", label: "TEA" },
-                            { value: "TEP", label: "TEP" },
-                            { value: "TED", label: "TED" }
-                          ],
-                          onChange: (val) => handleCellChange(e.id, "v1", val === "-" ? "" : val)
+                        h(SelectValoracion, {
+                          deshabilitado: Boolean(e.bloqueado) || bloqueo.cuatrimestre1,
+                          valor: e.v1,
+                          etiqueta: `Valoración preliminar 1°C de ${e.apellido}`,
+                          onCambiar: (val) => handleCellChange(e.id, "v1", val)
                         })
                       ),
 
@@ -1196,18 +1208,11 @@ export function PlanillaCalificacionesModal({
                       h(
                         "td",
                         { style: { padding: "2px" } },
-                        h(CustomSelect, {
-                          className: "doc-planilla-cell-select",
-                          disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre2,
-                          value: e.v2 || "-",
-                          ariaLabel: `Valoración preliminar 2°C de ${e.apellido}`,
-                          options: [
-                            { value: "-", label: "-" },
-                            { value: "TEA", label: "TEA" },
-                            { value: "TEP", label: "TEP" },
-                            { value: "TED", label: "TED" }
-                          ],
-                          onChange: (val) => handleCellChange(e.id, "v2", val === "-" ? "" : val)
+                        h(SelectValoracion, {
+                          deshabilitado: Boolean(e.bloqueado) || bloqueo.cuatrimestre2,
+                          valor: e.v2,
+                          etiqueta: `Valoración preliminar 2°C de ${e.apellido}`,
+                          onCambiar: (val) => handleCellChange(e.id, "v2", val)
                         })
                       ),
 
@@ -1245,7 +1250,7 @@ export function PlanillaCalificacionesModal({
                         "td",
                         { style: { padding: "2px" } },
                         h("input", {
-                          disabled: Boolean(e.bloqueado) || bloqueo.cuatrimestre2,
+                          disabled: Boolean(e.bloqueado) || bloqueo.intensificacion1,
                           type: "text",
                           maxLength: 4,
                           "aria-label": `Intensificación 1° cuatrimestre de ${e.apellido}`,
@@ -1339,6 +1344,23 @@ export function PlanillaCalificacionesModal({
     return createPortal(modalContent, document.body);
   }
   return modalContent;
+}
+
+/* Valoración preliminar (TEA / TEP / TED): lista nativa del navegador, que se
+   despliega por encima de la tabla aunque la tabla tenga desplazamiento lateral. */
+function SelectValoracion({ valor, deshabilitado, etiqueta, onCambiar }) {
+  return h(
+    "select",
+    {
+      className: "doc-planilla-cell-valoracion",
+      value: valor || "",
+      disabled: deshabilitado,
+      "aria-label": etiqueta,
+      onChange: (evento) => onCambiar(evento.target.value)
+    },
+    h("option", { value: "" }, "-"),
+    ["TEA", "TEP", "TED"].map((opcion) => h("option", { key: opcion, value: opcion }, opcion))
+  );
 }
 
 export default PlanillaCalificacionesModal;

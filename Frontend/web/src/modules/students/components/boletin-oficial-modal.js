@@ -147,7 +147,7 @@ const COLS_NOTA = [
 
 /* Columna del boletin -> periodo de carga que la Direccion puede bloquear. */
 /* La intensificacion del 1er cuatrimestre se carga durante el 2do. */
-const PERIODO_DE_CAMPO = { informe1: "cuatrimestre1", informe2: "cuatrimestre2", intensificacion1: "cuatrimestre2", diciembre: "diciembre", febrero: "febrero" };
+const PERIODO_DE_CAMPO = { informe1: "cuatrimestre1", informe2: "cuatrimestre2", intensificacion1: "intensificacion1", diciembre: "diciembre", febrero: "febrero" };
 
 export function BoletinOficialModal({ abierto, onCerrar, alumno }) {
   const anioAlumno = anioDelAlumno(alumno);

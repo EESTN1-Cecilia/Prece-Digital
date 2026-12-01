@@ -9,7 +9,7 @@
 
 import { pedir } from "../../services/http.js";
 
-export const PERIODOS_CARGA_IDS = ["cuatrimestre1", "cuatrimestre2", "diciembre", "febrero"];
+export const PERIODOS_CARGA_IDS = ["cuatrimestre1", "cuatrimestre2", "intensificacion1", "diciembre", "febrero"];
 
 /* Admin y director cargan aunque el periodo este bloqueado (igual que el backend). */
 const ROLES_SIN_BLOQUEO = ["admin", "director"];

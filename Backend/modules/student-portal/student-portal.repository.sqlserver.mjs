@@ -323,6 +323,11 @@ const studentPortalRepositorySqlServer = {
     return (await consultar(`${SELECT_REGISTRO} AND estudiante_id = @id`, { id: entero(alumnoId) })).map(registroDesdeFila);
   },
 
+  /* Las planillas oficiales del preceptor viven en el store, no en estas tablas. */
+  async marcasPlanillaDe() {
+    return [];
+  },
+
   async registrosAsistenciaPorAlumno() {
     return agruparPor((await consultar(SELECT_REGISTRO)).map(registroDesdeFila), "alumnoId");
   },

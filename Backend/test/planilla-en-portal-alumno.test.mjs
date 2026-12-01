@@ -169,6 +169,18 @@ test("en un mes con planilla oficial manda la planilla: T, J y AT se cuentan y l
   const fechas = cuerpo.data.detalle.map((item) => item.fecha);
   assert.ok(!fechas.includes(`${CICLO}-06-09`), "el registro viejo corregido en la planilla no aparece");
   assert.ok(fechas.includes(`${CICLO}-07-01`));
+
+  /* Presentes y calendario dia por dia, como la planilla. */
+  assert.equal(totales.presentesDisponible, true);
+  assert.ok(totales.presentes >= 1, "el dia 9 marcado P cuenta como presente");
+  const junio = cuerpo.data.calendario.find((mes) => mes.mes === `${CICLO}-06`);
+  assert.equal(junio.conPlanilla, true);
+  assert.equal(junio.dias.find((d) => d.dia === 9).codigo, "P");
+  assert.equal(junio.dias.find((d) => d.dia === 5).codigo, "AT");
+  assert.equal(junio.resumen.T, 2);
+  const julio = cuerpo.data.calendario.find((mes) => mes.mes === `${CICLO}-07`);
+  assert.equal(julio.conPlanilla, false);
+  assert.equal(julio.dias[0].codigo, "A");
 });
 
 test("la planilla acepta AT y rechaza codigos que no existen", async () => {

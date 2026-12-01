@@ -116,6 +116,7 @@ export function normalizarCuatrimestre(valor) {
 export const PERIODOS_CARGA = [
   { id: "cuatrimestre1", nombre: "1° cuatrimestre", descripcion: "Parciales, valoración preliminar, calificación e inasistencias del 1° cuatrimestre." },
   { id: "cuatrimestre2", nombre: "2° cuatrimestre", descripcion: "Parciales, valoración preliminar, calificación e inasistencias del 2° cuatrimestre." },
+  { id: "intensificacion1", nombre: "Intensificación 1° cuatrimestre", descripcion: "Nota de intensificación del 1° cuatrimestre (columna Int. 1° Cua.)." },
   { id: "diciembre", nombre: "Intensificación de diciembre", descripcion: "Instancia de diciembre y calificaciones anuales." },
   { id: "febrero", nombre: "Intensificación de febrero", descripcion: "Instancia de febrero (recuperatorio)." }
 ];
@@ -125,6 +126,9 @@ export const PERIODOS_CARGA_VALIDOS = PERIODOS_CARGA.map((periodo) => periodo.id
 /* Periodo de carga al que pertenece una calificacion. Las anuales (sin
    cuatrimestre) son diciembre, salvo el recuperatorio de febrero. */
 export function periodoDeCarga({ cuatrimestre, tipoEvaluacion, periodo } = {}) {
+  /* La intensificacion del 1er cuatrimestre tiene su propio periodo (se guarda en el 2do). */
+  const textoPeriodo = String(periodo?.etiqueta ?? periodo ?? "");
+  if (/intensific/i.test(textoPeriodo) && /\b1/.test(textoPeriodo)) return "intensificacion1";
   if (cuatrimestre === 1) return "cuatrimestre1";
   if (cuatrimestre === 2) return "cuatrimestre2";
   return tipoEvaluacion === "recuperatorio" || periodo === "Febrero" ? "febrero" : "diciembre";

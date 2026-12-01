@@ -5,6 +5,8 @@ import { h } from "../../../layouts/site-layout.js";
 import { ROLES_DISPONIBLES, DirectorService } from "../director-service.js";
 import { CustomSelect } from "../../../components/common/custom-select.js";
 import { sugerenciasDeMaterias } from "../../../utils/materias-sugeridas.js";
+import { divisionesDeAnio, esMateriaDeTaller } from "../../../utils/cursos-escuela.js";
+import { gruposDeDivision } from "../../jefatura/talleres-cronograma.js";
 
 function IconCheck({ className = "w-4 h-4", width = "16", height = "16" }) {
   return h(
@@ -676,15 +678,30 @@ export function NuevoPerfilModal({ abierto, alCerrar, alPerfilCreado }) {
                         "div",
                         { className: "director-form-group" },
                         h("label", { className: "director-form-label", htmlFor: "perfil-grupo-taller" }, "Grupo de taller (si corresponde)"),
-                        h("input", {
-                          id: "perfil-grupo-taller",
-                          type: "text",
-                          className: "director-form-input",
-                          placeholder: "Ej: Grupo A",
-                          maxLength: 120,
-                          value: form.grupoTaller,
-                          onChange: (e) => handleChange("grupoTaller", e.target.value)
-                        })
+                        (() => {
+                          /* Grupos que ya existen en los cursos elegidos (los mismos que arma Jefatura). */
+                          const elegidos = divisiones.filter((d) => form.cursos.includes(d.id));
+                          const grupos = [...new Set(elegidos.flatMap((d) => gruposDeDivision(Number(d.anio), String(d.numDivision), divisionesDeAnio(d.anio).map((c) => c.division))))];
+                          const deTaller = elegidos.some((d) => esMateriaDeTaller(d.anio, form.materia));
+                          return h(
+                            React.Fragment,
+                            null,
+                            grupos.length
+                              ? h(CustomSelect, {
+                                  value: form.grupoTaller,
+                                  onChange: (val) => handleChange("grupoTaller", val),
+                                  ariaLabel: "Grupo de taller",
+                                  options: [
+                                    { value: "", label: deTaller ? "Elegir grupo..." : "Sin grupo (materia de aula)" },
+                                    ...grupos.map((g) => ({ value: g, label: `Grupo ${g}` }))
+                                  ]
+                                })
+                              : h("span", { className: "director-roles-sublabel" }, form.cursos.length ? "Los cursos elegidos no tienen grupos de taller." : "Elegí primero el curso para ver sus grupos de taller."),
+                            form.materia && elegidos.length
+                              ? h("span", { className: "director-roles-sublabel" }, deTaller ? "Materia de taller: se asigna por grupo." : "Materia de aula: se asigna a todo el curso.")
+                              : null
+                          );
+                        })()
                       ),
 
                       // Situación de revista (diseño idéntico al de asignación docente)
