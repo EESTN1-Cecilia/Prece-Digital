@@ -1,7 +1,7 @@
 /* Mis Asistencias: totales, planilla mes a mes (dia por dia) y detalle por fecha. Solo lectura. */
 
 import { useState } from "react";
-import { h, Cargando, Encabezado, ErrorCarga, Icono, Indicador, SelectorCiclo, Tarjeta, Vacio, fechaCorta, useDatos } from "./componentes.js";
+import { h, Cargando, Encabezado, ErrorCarga, Indicador, SelectorCiclo, Tarjeta, Vacio, fechaCorta, useDatos } from "./componentes.js";
 import { obtenerAsistencias } from "./portal-api.js";
 
 const FILTROS = [
@@ -22,6 +22,19 @@ const CODIGOS = [
   { codigo: "AT", etiqueta: "Ausente en taller (media falta)" }
 ];
 const DIAS_SEMANA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const NOMBRES_MES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+/* Meses para elegir: de marzo a diciembre del ciclo (sin pasar del mes actual)
+   y cualquier otro mes que tenga registros. */
+export function mesesDelCiclo(ciclo, calendario = [], hoy = new Date()) {
+  const claves = new Set(calendario.map((item) => item.mes));
+  const ultimo = Number(ciclo) < hoy.getFullYear() ? 12 : Math.min(12, hoy.getMonth() + 1);
+  for (let mes = 3; mes <= ultimo; mes += 1) claves.add(`${ciclo}-${String(mes).padStart(2, "0")}`);
+  return [...claves].sort().map((clave) => {
+    const [anio, mes] = clave.split("-").map(Number);
+    return { mes: clave, etiqueta: `${NOMBRES_MES[mes - 1]} ${anio}` };
+  });
+}
 
 /* Un mes de la planilla: una celda por dia, con el codigo que cargo Preceptoria. */
 function MesPlanilla({ mes }) {
@@ -77,7 +90,11 @@ export default function AsistenciasAlumnoView() {
   const { totales, detalle, cicloLectivo, aniosDisponibles, cursoDivision, reglaComputo } = datos;
   const calendario = datos.calendario ?? [];
   const filas = filtro === "todos" ? detalle : detalle.filter((item) => item.tipo === filtro);
-  const mesVisible = calendario.find((item) => item.mes === mesElegido) ?? calendario[0] ?? null;
+  /* Meses del ciclo (marzo a diciembre, hasta el mes actual) mas los que tengan registros. */
+  const meses = mesesDelCiclo(cicloLectivo, calendario);
+  const mesActual = meses.find((item) => item.mes === mesElegido) ?? meses.find((item) => item.mes === calendario[0]?.mes) ?? meses[meses.length - 1] ?? null;
+  const mesVisible = mesActual ? (calendario.find((item) => item.mes === mesActual.mes) ?? { ...mesActual, conPlanilla: false, dias: [], resumen: {} }) : null;
+  const posicion = mesActual ? meses.findIndex((item) => item.mes === mesActual.mes) : -1;
 
   return h(
     "div",
@@ -85,8 +102,7 @@ export default function AsistenciasAlumnoView() {
     h(
       Encabezado,
       { titulo: "Mis Asistencias", descripcion: `${cursoDivision ?? ""} · Ciclo lectivo ${cicloLectivo}` },
-      h(SelectorCiclo, { anios: aniosDisponibles, valor: cicloLectivo, onCambiar: setAnio }),
-      h("button", { type: "button", className: "pa-boton pa-boton--primario", onClick: () => window.print() }, h(Icono, { nombre: "impresora", tamano: 18 }), "Imprimir")
+      h(SelectorCiclo, { anios: aniosDisponibles, valor: cicloLectivo, onCambiar: setAnio })
     ),
     h(
       "div",
@@ -102,21 +118,19 @@ export default function AsistenciasAlumnoView() {
       Tarjeta,
       {
         titulo: "Mes a mes",
-        acciones: calendario.length > 1
+        acciones: meses.length
           ? h(
             "div",
-            { className: "pa-filtros", role: "group", "aria-label": "Elegir mes" },
-            calendario.map((item) =>
-              h("button", {
-                key: item.mes,
-                type: "button",
-                className: `pa-chip ${mesVisible?.mes === item.mes ? "pa-chip--activo" : ""}`,
-                "aria-pressed": mesVisible?.mes === item.mes,
-                onClick: () => setMesElegido(item.mes)
-              }, item.etiqueta)
-            )
+            { className: "pa-cal__navegar" },
+            h("button", { type: "button", className: "pa-cal__flecha", disabled: posicion <= 0, onClick: () => setMesElegido(meses[posicion - 1].mes), "aria-label": "Mes anterior" }, "‹"),
+            h(
+              "select",
+              { className: "pa-cal__select", value: mesActual?.mes ?? "", onChange: (evento) => setMesElegido(evento.target.value), "aria-label": "Elegir mes" },
+              meses.map((item) => h("option", { key: item.mes, value: item.mes }, item.etiqueta))
+            ),
+            h("button", { type: "button", className: "pa-cal__flecha", disabled: posicion < 0 || posicion >= meses.length - 1, onClick: () => setMesElegido(meses[posicion + 1].mes), "aria-label": "Mes siguiente" }, "›")
           )
-          : mesVisible ? h("span", { className: "pa-cal__mes" }, mesVisible.etiqueta) : null
+          : null
       },
       mesVisible
         ? h(MesPlanilla, { mes: mesVisible })

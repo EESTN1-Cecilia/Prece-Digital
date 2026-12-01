@@ -300,6 +300,7 @@ export default function JefaturaDashboardView() {
         cursoSeleccionado: pestana.id === "talleres" ? cursoParaAbrir : null,
         orden: pestana.id === "talleres" ? orden : null,
         onVolver: () => setCursoParaAbrir(null),
+        onAbrirCurso: abrirCurso,
         onAsignacionGuardada: handleTalleresAsignados
       })
     )

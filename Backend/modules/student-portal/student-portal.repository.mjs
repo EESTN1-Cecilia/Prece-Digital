@@ -32,10 +32,23 @@ import academicRecordsRepository from "../academic-records/academic-records.repo
 import courseChangesRepository from "../course-changes/course-changes.repository.mjs";
 import workshopsRepository from "../workshops/workshops.repository.mjs";
 import planillasRepository from "../attendance/planillas.repository.mjs";
+import { userRepository } from "../../database/repositories/user.repository.mjs";
 
 /* En los meses con planilla oficial manda la planilla (sus A, J, T y AT); en los
    demas meses se usan los registros cargados por otra via. */
+/* El alumno ve solo la asistencia de Preceptoria (la planilla oficial de su curso
+   y lo que carga el personal de preceptoria). La lista de un docente es para uso
+   de su materia: lo que registra una cuenta que es solo docente no se le muestra. */
+function cargadoPorPreceptoria(registro) {
+  if (!registro?.registradoPor) return true;
+  const usuario = userRepository.findById(registro.registradoPor, { includeInactive: true });
+  if (!usuario) return true;
+  const roles = (usuario.assignments ?? []).map((asignacion) => asignacion.role).filter(Boolean);
+  return !(roles.length > 0 && roles.every((rol) => rol === "docente"));
+}
+
 function conPlanillaOficial(alumnoId, registros, dePlanilla) {
+  registros = registros.filter(cargadoPorPreceptoria);
   const alumno = studentRepository.findById(alumnoId);
   const curso = alumno ? `${alumno.curso}-${alumno.division}` : null;
   const meses = planillasRepository.mesesOficiales(alumnoId, curso);

@@ -2815,3 +2815,38 @@ a.pa-indicador:hover {
 @media print {
   .pa-cal__dia { min-height: 30px; }
 }
+
+/* Mes a mes: lista desplegable con flechas para pasar de mes. */
+.pa-cal__navegar { display: inline-flex; align-items: center; gap: 6px; }
+.pa-cal__select {
+  min-width: 170px;
+  padding: 8px 34px 8px 12px;
+  border: 1.5px solid var(--pa-linea);
+  border-radius: 10px;
+  background: var(--pa-fondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a2530' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pa-bordo);
+  cursor: pointer;
+}
+.pa-cal__select:focus { outline: 2px solid var(--pa-bordo-2); outline-offset: 1px; }
+.pa-cal__flecha {
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid var(--pa-linea);
+  border-radius: 10px;
+  background: var(--pa-fondo);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--pa-bordo);
+  cursor: pointer;
+}
+.pa-cal__flecha:hover:not(:disabled) { background: var(--pa-bordo-suave); }
+.pa-cal__flecha:disabled { opacity: 0.35; cursor: default; }
+@media (max-width: 600px) {
+  .pa-cal__select { min-width: 0; font-size: 14px; }
+}

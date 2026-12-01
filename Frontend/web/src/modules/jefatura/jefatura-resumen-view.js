@@ -10,6 +10,7 @@ import {
   totalesPorCiclo
 } from "./jefatura-resumen-datos.js";
 import { DistribucionAlumnos, numero } from "./jefatura-graficos.js";
+import TalleresCursosSector from "./jefatura-talleres-cursos-view.js";
 
 /* Resumen de jefatura: cuatro tarjetas con los numeros clave, un unico grafico
    con la matricula total en tres colores y el detalle por anio. */
@@ -71,7 +72,7 @@ function Tarjeta({ tono, icono, etiqueta, valor, detalle }) {
   );
 }
 
-export default function JefaturaResumenView() {
+export default function JefaturaResumenView({ onAbrirCurso } = {}) {
   const [divisiones, setDivisiones] = useState(null);
   const [error, setError] = useState(null);
 
@@ -153,6 +154,7 @@ export default function JefaturaResumenView() {
         })
       )
     ),
+    h(TalleresCursosSector, { divisiones, onAbrirCurso }),
     h(
       "section",
       { className: "jf-panel" },

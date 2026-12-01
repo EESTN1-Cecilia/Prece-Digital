@@ -374,32 +374,53 @@ export function armarCalificaciones(alumno, { calificaciones = [], situaciones =
       materias: materias.length,
       conTep: materias.filter((materia) => materia.tieneTep).length,
       debajoDe6: materias.filter((materia) => materia.tieneDebajoDe6).length,
-      desaprobadas: contarDesaprobadas(materias).total,
-      etapaDesaprobadas: contarDesaprobadas(materias).etapa
+      desaprobadas: contarMaterias(materias).desaprobadas,
+      aprobadasEtapa: contarMaterias(materias).aprobadas,
+      etapaDesaprobadas: contarMaterias(materias).etapa
     }
   };
 }
 
-/* Materias desaprobadas (6 o menos, TEP o TED) segun la etapa del ciclo. El conteo
-   se reinicia en cada etapa:
-     - 1er cuatrimestre: cuenta la nota del 1er cuatrimestre;
-     - 2do cuatrimestre (desde agosto o apenas hay alguna nota del 2do): cuenta la
-       nota del 2do; las materias sin nota del 2do todavia no cuentan;
-     - nota final: si la materia ya tiene diciembre, febrero o calificacion anual,
-       cuenta esa (en la intensificacion se aprueba con 4). */
-export function contarDesaprobadas(materias, { fecha = new Date() } = {}) {
-  const hayNotasDelSegundo = materias.some((materia) => materia.periodos?.c2?.resultado);
-  const etapa = hayNotasDelSegundo || fecha.getMonth() >= 7 ? "c2" : "c1";
-  const desaprobada = (resultado) => Boolean(resultado) && resultado.estado !== ESTADOS_CALIFICACION.aprobada.valor;
+/* Materias aprobadas y desaprobadas segun la etapa del ciclo. Solo cuentan las
+   notas numericas (los conceptos TEA/TEP/TED no suman): con 7 o mas aprueba y con
+   menos desaprueba; en diciembre y febrero aprueba con 4 o mas. El conteo se
+   reinicia en cada etapa:
+     - 1er cuatrimestre: la nota del 1er cuatrimestre;
+     - 2do cuatrimestre (desde agosto o apenas hay alguna nota del 2do): la nota
+       del 2do; las materias sin nota del 2do todavia no cuentan;
+     - nota final: si la materia ya tiene febrero, diciembre o calificacion anual
+       numerica, cuenta esa. */
+const APRUEBA_CON = 7;
+const APRUEBA_INTENSIFICACION = 4;
 
-  let total = 0;
+function evaluarNota(resultado, umbral) {
+  if (typeof resultado?.nota !== "number") return null;
+  return resultado.nota >= umbral ? "aprobada" : "desaprobada";
+}
+
+export function contarMaterias(materias, { fecha = new Date() } = {}) {
+  const hayNotasDelSegundo = materias.some((materia) => typeof materia.periodos?.c2?.resultado?.nota === "number");
+  const etapa = hayNotasDelSegundo || fecha.getMonth() >= 7 ? "c2" : "c1";
+  let aprobadas = 0;
+  let desaprobadas = 0;
+
   for (const materia of materias) {
     const p = materia.periodos ?? {};
     const finalCargado = p.final?.resultado && p.final.resultado.tipoEvaluacion !== "promedio_anual" ? p.final.resultado : null;
-    const definitiva = p.febrero?.resultado ?? p.diciembre?.resultado ?? finalCargado;
-    if (definitiva ? desaprobada(definitiva) : desaprobada(p[etapa]?.resultado)) total += 1;
+    const estado =
+      evaluarNota(p.febrero?.resultado, APRUEBA_INTENSIFICACION) ??
+      evaluarNota(p.diciembre?.resultado, APRUEBA_INTENSIFICACION) ??
+      evaluarNota(finalCargado, APRUEBA_CON) ??
+      evaluarNota(p[etapa]?.resultado, APRUEBA_CON);
+    if (estado === "aprobada") aprobadas += 1;
+    if (estado === "desaprobada") desaprobadas += 1;
   }
-  return { total, etapa: etapa === "c1" ? "1er cuatrimestre" : "2do cuatrimestre" };
+  return { aprobadas, desaprobadas, etapa: etapa === "c1" ? "1er cuatrimestre" : "2do cuatrimestre" };
+}
+
+export function contarDesaprobadas(materias, opciones) {
+  const { desaprobadas, etapa } = contarMaterias(materias, opciones);
+  return { total: desaprobadas, etapa };
 }
 
 function promedioAnual(periodos) {
@@ -624,7 +645,8 @@ export function armarResumen(alumno, fuentes, { cicloActual }) {
     materiasDesaprobadas: calificaciones.totales.desaprobadas,
     etapaDesaprobadas: calificaciones.totales.etapaDesaprobadas,
     materiasDebajoDe6: calificaciones.totales.debajoDe6,
-    materiasAprobadas: calificaciones.materias.filter((materia) => materia.estadoActual === ESTADOS_CALIFICACION.aprobada.valor).length,
+    /* Solo notas numericas: 7 o mas (4 o mas en diciembre y febrero), por etapa. */
+    materiasAprobadas: calificaciones.totales.aprobadasEtapa,
     previasPendientes: previas.pendientes.length
   };
 }
