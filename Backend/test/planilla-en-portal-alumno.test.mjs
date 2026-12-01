@@ -191,3 +191,22 @@ test("la planilla acepta AT y rechaza codigos que no existen", async () => {
   assert.equal((await pedir(ruta, { metodo: "PUT", token: director, cuerpo: { version: 0, registros: { [alumno.id]: { 3: "AT" } } } })).status, 200);
   assert.equal((await pedir(ruta, { metodo: "PUT", token: director, cuerpo: { version: 1, registros: { [alumno.id]: { 3: "X" } } } })).status, 422);
 });
+
+test("lo que registra una cuenta que es solo docente no aparece en el portal del alumno", async () => {
+  const { userRepository } = await import("../database/repositories/user.repository.mjs");
+  const alumno = alumnoSinRegistros();
+  const docente = userRepository.findByEmail("docente@prece.local");
+  assert.ok(docente, "hace falta la cuenta docente de los seeds");
+  attendanceAlertsRepository.createInasistencia({
+    escuelaId: alumno.escuelaId,
+    alumnoId: alumno.id,
+    fecha: `${CICLO}-08-11`,
+    tipo: "ausente",
+    justificada: false,
+    registradoPor: docente.id
+  });
+
+  const token = await login(String(alumno.dni), String(alumno.dni));
+  const { cuerpo } = await pedir("/api/v1/alumno/asistencias", { token });
+  assert.ok(!cuerpo.data.detalle.some((item) => item.fecha === `${CICLO}-08-11`), "la lista del docente es de su materia");
+});

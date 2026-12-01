@@ -1,7 +1,7 @@
 /* Mis Asistencias: totales, planilla mes a mes (dia por dia) y detalle por fecha. Solo lectura. */
 
 import React, { useState } from "react";
-import { Text, View, StyleSheet } from "react-native";
+import { Pressable, Text, View, StyleSheet } from "react-native";
 
 import { obtenerAsistencias } from "../../services/alumno-api.js";
 import { PORTAL } from "../../theme/tokens.js";
@@ -24,6 +24,77 @@ const CODIGOS = {
   AT: { etiqueta: "Media falta", fondo: "#fff1f2", color: "#9f1239", borde: "#fecdd3" }
 };
 const DIAS_SEMANA = ["D", "L", "M", "M", "J", "V", "S"];
+const NOMBRES_MES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+/* Meses para elegir: de marzo a diciembre del ciclo (sin pasar del mes actual)
+   y cualquier otro mes que tenga registros. */
+export function mesesDelCiclo(ciclo, calendario = [], hoy = new Date()) {
+  const claves = new Set(calendario.map((item) => item.mes));
+  const ultimo = Number(ciclo) < hoy.getFullYear() ? 12 : Math.min(12, hoy.getMonth() + 1);
+  for (let mes = 3; mes <= ultimo; mes += 1) claves.add(`${ciclo}-${String(mes).padStart(2, "0")}`);
+  return [...claves].sort().map((clave) => {
+    const [anio, mes] = clave.split("-").map(Number);
+    return { mes: clave, etiqueta: `${NOMBRES_MES[mes - 1]} ${anio}` };
+  });
+}
+
+/* Lista desplegable de meses con flechas para pasar al anterior o al siguiente. */
+function SelectorMes({ meses, valor, onCambiar }) {
+  const [abierto, setAbierto] = useState(false);
+  const posicion = meses.findIndex((item) => item.mes === valor);
+  const actual = meses[posicion];
+  const flecha = (texto, destino, etiqueta) =>
+    h(
+      Pressable,
+      {
+        onPress: () => destino && onCambiar(destino.mes),
+        disabled: !destino,
+        accessibilityRole: "button",
+        accessibilityLabel: etiqueta,
+        style: [estilos.flecha, !destino && { opacity: 0.35 }]
+      },
+      h(Text, { style: estilos.flechaTexto }, texto)
+    );
+
+  return h(
+    View,
+    { style: { gap: 6 } },
+    h(
+      View,
+      { style: estilos.navegar },
+      flecha("‹", meses[posicion - 1], "Mes anterior"),
+      h(
+        Pressable,
+        { onPress: () => setAbierto((v) => !v), accessibilityRole: "button", accessibilityLabel: "Elegir mes", style: estilos.desplegable },
+        h(Text, { style: estilos.desplegableTexto }, actual?.etiqueta ?? "Elegir mes"),
+        h(Text, { style: estilos.desplegableTexto }, abierto ? "▴" : "▾")
+      ),
+      flecha("›", meses[posicion + 1], "Mes siguiente")
+    ),
+    abierto
+      ? h(
+        View,
+        { style: estilos.lista },
+        meses.map((item) =>
+          h(
+            Pressable,
+            {
+              key: item.mes,
+              onPress: () => {
+                onCambiar(item.mes);
+                setAbierto(false);
+              },
+              accessibilityRole: "button",
+              accessibilityState: { selected: item.mes === valor },
+              style: [estilos.opcion, item.mes === valor && estilos.opcionActiva]
+            },
+            h(Text, { style: [estilos.opcionTexto, item.mes === valor && estilos.opcionTextoActiva] }, item.etiqueta)
+          )
+        )
+      )
+      : null
+  );
+}
 
 function MesPlanilla({ mes }) {
   const [anio, numeroMes] = mes.mes.split("-").map(Number);
@@ -81,7 +152,9 @@ export default function AsistenciasScreen() {
   const { totales, detalle, cicloLectivo, aniosDisponibles, cursoDivision, reglaComputo } = datos;
   const filas = filtrarAsistencias(detalle, filtro);
   const calendario = datos.calendario ?? [];
-  const mesVisible = calendario.find((item) => item.mes === mesElegido) ?? calendario[0] ?? null;
+  const meses = mesesDelCiclo(cicloLectivo, calendario);
+  const mesActual = meses.find((item) => item.mes === mesElegido) ?? meses.find((item) => item.mes === calendario[0]?.mes) ?? meses[meses.length - 1] ?? null;
+  const mesVisible = mesActual ? (calendario.find((item) => item.mes === mesActual.mes) ?? { ...mesActual, conPlanilla: false, dias: [], resumen: {} }) : null;
 
   return h(
     Pantalla,
@@ -101,10 +174,8 @@ export default function AsistenciasScreen() {
     ),
     h(
       Tarjeta,
-      { titulo: mesVisible ? `Mes a mes · ${mesVisible.etiqueta}` : "Mes a mes" },
-      calendario.length > 1
-        ? h(Chips, { opciones: calendario.map((item) => ({ valor: item.mes, etiqueta: item.etiqueta })), valor: mesVisible?.mes, onCambiar: setMesElegido })
-        : null,
+      { titulo: "Mes a mes" },
+      meses.length ? h(SelectorMes, { meses, valor: mesActual?.mes, onCambiar: setMesElegido }) : null,
       mesVisible ? h(MesPlanilla, { mes: mesVisible }) : h(Vacio, { titulo: "Todavía no hay asistencia cargada en este ciclo." })
     ),
     h(
@@ -146,5 +217,15 @@ const estilos = StyleSheet.create({
   dia: { minHeight: 42, borderRadius: 8, borderWidth: 1, borderColor: PORTAL.linea, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff" },
   finde: { backgroundColor: "#faf8f8" },
   numeroDia: { position: "absolute", top: 2, left: 4, fontSize: 9, color: PORTAL.subtitulo },
-  codigo: { fontSize: 14, fontWeight: "800", color: PORTAL.titulo }
+  codigo: { fontSize: 14, fontWeight: "800", color: PORTAL.titulo },
+  navegar: { flexDirection: "row", alignItems: "center", gap: 8 },
+  flecha: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, borderColor: PORTAL.linea, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff" },
+  flechaTexto: { fontSize: 22, fontWeight: "700", color: "#7a2530" },
+  desplegable: { flex: 1, height: 40, borderRadius: 10, borderWidth: 1, borderColor: PORTAL.linea, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#ffffff" },
+  desplegableTexto: { fontSize: 15, fontWeight: "700", color: "#7a2530" },
+  lista: { borderRadius: 10, borderWidth: 1, borderColor: PORTAL.linea, backgroundColor: "#ffffff", overflow: "hidden" },
+  opcion: { paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: PORTAL.linea },
+  opcionActiva: { backgroundColor: "#f6eced" },
+  opcionTexto: { fontSize: 14.5, color: PORTAL.titulo },
+  opcionTextoActiva: { fontWeight: "800", color: "#7a2530" }
 });
