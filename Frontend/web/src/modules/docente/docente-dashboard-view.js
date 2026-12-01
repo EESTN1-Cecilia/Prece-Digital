@@ -438,6 +438,14 @@ export default function DocenteDashboardView() {
       h(
         "div",
         { className: "docente-hero-banner" },
+        // Círculos difuminados que se mueven lento detrás del texto (decorativos).
+        h(
+          "span",
+          { className: "docente-hero-orbes", "aria-hidden": "true" },
+          h("span", { className: "docente-hero-orbe docente-hero-orbe--1" }),
+          h("span", { className: "docente-hero-orbe docente-hero-orbe--2" }),
+          h("span", { className: "docente-hero-orbe docente-hero-orbe--3" })
+        ),
         h(
           "div",
           { className: "docente-hero-left" },

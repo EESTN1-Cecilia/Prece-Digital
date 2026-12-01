@@ -2739,3 +2739,79 @@ a.pa-indicador:hover {
   .pa-boletin .pa-tabla-envoltorio { -webkit-overflow-scrolling: touch; }
   .pa-boletin__tabla { min-width: 760px; }
 }
+
+/* ---------------- Mis Asistencias: planilla mes a mes ---------------- */
+.pa-cal { display: flex; flex-direction: column; gap: 12px; }
+.pa-cal__mes { font-weight: 700; color: var(--pa-bordo); }
+
+.pa-cal__resumen { display: flex; flex-wrap: wrap; gap: 8px; }
+.pa-cal__total {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.pa-cal__total strong { font-size: 15px; }
+.pa-cal__total--p { background: #ecfdf5; color: #15803d; border-color: #bbf7d0; }
+.pa-cal__total--a { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.pa-cal__total--j { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.pa-cal__total--t { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.pa-cal__total--at { background: #fff1f2; color: #9f1239; border-color: #fecdd3; }
+
+.pa-cal__semana,
+.pa-cal__grilla {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.pa-cal__semana span {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--pa-gris);
+}
+
+.pa-cal__dia {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  border-radius: 10px;
+  border: 1px solid var(--pa-linea);
+  background: var(--pa-fondo);
+}
+.pa-cal__dia small {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 11px;
+  color: var(--pa-gris);
+}
+.pa-cal__dia strong { font-size: 17px; font-weight: 800; }
+.pa-cal__dia--vacio { border: 0; background: transparent; }
+.pa-cal__dia--finde { background: var(--pa-fondo-2); }
+.pa-cal__dia--p { background: #ecfdf5; color: #15803d; border-color: #bbf7d0; }
+.pa-cal__dia--a { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.pa-cal__dia--j { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.pa-cal__dia--t { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.pa-cal__dia--at { background: #fff1f2; color: #9f1239; border-color: #fecdd3; }
+.pa-cal__dia--at strong { font-size: 14px; }
+
+@media (max-width: 600px) {
+  .pa-cal__semana, .pa-cal__grilla { gap: 3px; }
+  .pa-cal__dia { min-height: 40px; border-radius: 7px; }
+  .pa-cal__dia small { font-size: 9px; top: 2px; left: 3px; }
+  .pa-cal__dia strong { font-size: 13px; }
+  .pa-cal__dia--at strong { font-size: 11px; }
+  .pa-cal__total { font-size: 12px; padding: 4px 9px; }
+}
+
+@media print {
+  .pa-cal__dia { min-height: 30px; }
+}

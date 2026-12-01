@@ -112,10 +112,14 @@ export function crearPersonalRelacional() {
       if (esPersonal(usuario)) store.users.delete(id);
     }
 
+    /* Bajas que todavia no llegaron a la base (p. ej. se corto el servidor): no se recargan. */
+    const pendientesDeBaja = new Set((store.personalBajas ?? []).map((b) => String(b?.email ?? "").toLowerCase()));
+
     let cargados = 0;
     for (const fila of filas) {
       const rolesUsuario = rolesDe.get(fila.id) ?? [];
       if (rolesUsuario.length === 0) continue;
+      if (fila.email && pendientesDeBaja.has(String(fila.email).toLowerCase())) continue;
 
       const propias = asignaciones.filter((a) => a.docente_id === fila.id);
       let cargoDocente = null;
@@ -340,10 +344,19 @@ export function crearPersonalRelacional() {
 
   async function ejecutarSincronizacion(store, { forzar = false } = {}) {
     const firma = firmaDe(store);
-    if (!forzar && firma === ultimaFirma) return;
+    const personal = [...store.users.values()].filter(esPersonal);
+    /* Cuentas eliminadas desde la app que todavia figuran activas en la base. Si se volvio
+       a crear una cuenta con el mismo correo, esa baja ya no corresponde. */
+    const correosActuales = new Set(personal.map((u) => String(u.email ?? "").toLowerCase()));
+    if (Array.isArray(store.personalBajas) && store.personalBajas.some((b) => correosActuales.has(String(b?.email ?? "").toLowerCase()))) {
+      const vigentes = store.personalBajas.filter((b) => !correosActuales.has(String(b?.email ?? "").toLowerCase()));
+      store.personalBajas.length = 0;
+      store.personalBajas.push(...vigentes);
+    }
+    const bajas = (store.personalBajas ?? []).filter((b) => b?.email);
+    if (!forzar && firma === ultimaFirma && bajas.length === 0) return;
 
     const ctx = await contexto();
-    const personal = [...store.users.values()].filter(esPersonal);
 
     await enTransaccion(async (q) => {
       const filas = await q("SELECT id, email, dni FROM usuarios WHERE estudiante_id IS NULL AND nombre_usuario IS NULL");
@@ -391,8 +404,26 @@ export function crearPersonalRelacional() {
       for (const [usuario, dbId] of filasUsuario) {
         await sincronizarDocente(q, ctx, store, usuario, dbId, caches);
       }
+
+      /* Bajas: la cuenta queda inactiva, sin roles ni catedras, asi no se vuelve a cargar.
+         No se borra la fila: la referencian auditorias, notas y otros registros. */
+      for (const baja of bajas) {
+        const fila = filaPorEmail.get(String(baja.email).toLowerCase());
+        if (!fila) continue;
+        await q("UPDATE usuarios SET activo = 0, actualizado_en = SYSUTCDATETIME() WHERE id = @id", { id: fila.id });
+        await q("UPDATE usuario_roles SET activo = 0 WHERE usuario_id = @id", { id: fila.id });
+        await q("UPDATE asignaciones_docentes SET activo = 0 WHERE docente_id = @id", { id: fila.id });
+        await q("UPDATE docentes SET activo = 0 WHERE usuario_id = @id", { id: fila.id });
+      }
       return filasUsuario;
     }).then((filasUsuario) => {
+      /* Bajas ya aplicadas en la base: se sacan de la lista pendiente. */
+      if (bajas.length > 0 && Array.isArray(store.personalBajas)) {
+        const hechas = new Set(bajas.map((b) => String(b.email).toLowerCase()));
+        const quedan = store.personalBajas.filter((b) => !hechas.has(String(b?.email ?? "").toLowerCase()));
+        store.personalBajas.length = 0;
+        store.personalBajas.push(...quedan);
+      }
       /* Con la transaccion confirmada, el id en memoria pasa a ser usr_<id de la fila>. */
       const pendientes = filasUsuario.filter(([usuario, dbId]) => usuario.id !== `usr_${dbId}`);
       /* En dos pasos, para que ids que se cruzan (usr_2 -> usr_3 y usr_3 -> usr_4) no choquen. */

@@ -12,7 +12,7 @@ import { AREAS, armarActividad, construirPublicaciones, paginar } from "../../ut
 import { Icono } from "./iconos.js";
 import { Aviso, Boton, Cargando, Chips, Encabezado, ErrorCarga, Insignia, Nota, Pantalla, Tarjeta, Vacio, h, useDatos } from "./componentes.js";
 
-const REFRESCO_MS = 15000;
+const REFRESCO_MS = 8000;
 
 function Aviso_({ publicacion, onCerrar }) {
   const [descargando, setDescargando] = useState(false);

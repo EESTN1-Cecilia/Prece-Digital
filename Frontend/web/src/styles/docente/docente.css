@@ -2577,3 +2577,84 @@
 }
 
 
+
+/* Círculos difuminados con movimiento en el encabezado del docente. */
+.docente-hero-orbes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.docente-hero-orbe {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(42px);
+  opacity: 0.75;
+  will-change: transform;
+}
+
+.docente-hero-orbe--1 {
+  width: 260px;
+  height: 260px;
+  top: -90px;
+  right: 8%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.9) 0%, rgba(59, 130, 246, 0) 70%);
+  animation: docente-orbe-a 16s ease-in-out infinite alternate;
+}
+
+.docente-hero-orbe--2 {
+  width: 200px;
+  height: 200px;
+  bottom: -110px;
+  right: 30%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.8) 0%, rgba(139, 92, 246, 0) 70%);
+  animation: docente-orbe-b 20s ease-in-out infinite alternate;
+}
+
+.docente-hero-orbe--3 {
+  width: 170px;
+  height: 170px;
+  top: 10%;
+  right: -60px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.75) 0%, rgba(56, 189, 248, 0) 70%);
+  animation: docente-orbe-c 13s ease-in-out infinite alternate;
+}
+
+@keyframes docente-orbe-a {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-90px, 40px) scale(1.15); }
+  100% { transform: translate(-160px, 10px) scale(0.95); }
+}
+
+@keyframes docente-orbe-b {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(120px, -50px) scale(1.2); }
+  100% { transform: translate(40px, -90px) scale(1); }
+}
+
+@keyframes docente-orbe-c {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(-110px, 50px) scale(1.25); }
+}
+
+.docente-hero-banner > :not(.docente-hero-orbes) {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docente-hero-orbe { animation: none; }
+}
+
+@media (max-width: 768px) {
+  .docente-hero-orbe { filter: blur(32px); opacity: 0.45; }
+  .docente-hero-orbe--1 { width: 180px; height: 180px; }
+  .docente-hero-orbe--2 { width: 150px; height: 150px; right: 10%; }
+  .docente-hero-orbe--3 { width: 120px; height: 120px; }
+}
+
+@media print {
+  .docente-hero-orbes { display: none; }
+}

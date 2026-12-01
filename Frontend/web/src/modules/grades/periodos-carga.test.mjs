@@ -16,6 +16,7 @@ test("el docente ve bloqueados los periodos que la Direccion cerro", () => {
   assert.deepEqual(bloqueosDe(estado, [{ role: "docente" }]), {
     cuatrimestre1: true,
     cuatrimestre2: false,
+    intensificacion1: false,
     diciembre: false,
     febrero: true
   });

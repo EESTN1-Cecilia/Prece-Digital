@@ -25,7 +25,7 @@ function Situacion() {
     h(
       View,
       { style: estilos.grilla },
-      h(Indicador, { titulo: "Materias con TEP", valor: totales.conTep, tono: totales.conTep ? "alerta" : "neutro" }),
+      h(Indicador, { titulo: "Materias desaprobadas", valor: totales.desaprobadas ?? 0, detalle: totales.etapaDesaprobadas ? `6 o menos · ${totales.etapaDesaprobadas}` : undefined, tono: totales.desaprobadas ? "alerta" : "neutro" }),
       h(Indicador, { titulo: "Desaprobadas (6 o menos)", valor: totales.debajoDe6, tono: totales.debajoDe6 ? "peligro" : "neutro" }),
       h(Indicador, { titulo: "Pendientes", valor: totales.pendientes, tono: totales.pendientes ? "pendiente" : "neutro" }),
       h(Indicador, { titulo: "Períodos aprobados", valor: totales.aprobadas, tono: "ok" })
@@ -110,7 +110,7 @@ function Previas() {
 const REPORTES = [
   { clave: "boletin", icono: "libro", titulo: "Boletín", texto: "Calificaciones por período y estado de cada materia. Se imprime en A4." },
   { clave: "asistencias", icono: "calendario", titulo: "Asistencias", texto: "Inasistencias, llegadas tarde y retiros anticipados, con su justificación." },
-  { clave: "situacion", icono: "grafico", titulo: "Situación académica", texto: "Materias con TEP, notas menores a 6 y materias pendientes." },
+  { clave: "situacion", icono: "grafico", titulo: "Situación académica", texto: "Materias desaprobadas (6 o menos) y materias pendientes." },
   { clave: "previas", icono: "portapapeles", titulo: "Previas", texto: "Materias pendientes de aprobación de ciclos anteriores." }
 ];
 
@@ -124,7 +124,7 @@ export default function ReportesScreen({ irA, sub = null }) {
       Pantalla,
       null,
       h(Pressable, { onPress: () => setSeccion(null), accessibilityRole: "button", style: { flexDirection: "row", alignItems: "center", gap: 4 } }, h(Text, { style: estilos.enlace }, "← Volver a Mis Reportes")),
-      h(Encabezado, { titulo: seccion === "situacion" ? "Mi Situación Académica" : "Mis Previas", descripcion: seccion === "situacion" ? "Materias con TEP, notas menores a 6 y pendientes." : "Materias pendientes de ciclos anteriores." }),
+      h(Encabezado, { titulo: seccion === "situacion" ? "Mi Situación Académica" : "Mis Previas", descripcion: seccion === "situacion" ? "Materias desaprobadas (6 o menos) y pendientes." : "Materias pendientes de ciclos anteriores." }),
       seccion === "situacion" ? h(Situacion) : h(Previas)
     );
   }

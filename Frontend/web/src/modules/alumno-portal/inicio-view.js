@@ -62,7 +62,7 @@ export default function InicioAlumnoView() {
       "ul",
       { className: "pa-kpis" },
       h(Indicador, { icono: "usuario", titulo: "Ausentes", valor: resumen.ausentes, detalle: "Inasistencias registradas", href: "#/mi-perfil/asistencias", tono: resumen.ausentes ? "peligro" : "neutro" }),
-      h(Indicador, { icono: "libro", titulo: "Materias con TEP", valor: resumen.materiasConTep, detalle: "Trayectoria en proceso", href: "#/mi-perfil/situacion-academica", tono: resumen.materiasConTep ? "alerta" : "neutro" }),
+      h(Indicador, { icono: "libro", titulo: "Materias desaprobadas", valor: resumen.materiasDesaprobadas ?? 0, detalle: `6 o menos · ${resumen.etapaDesaprobadas ?? "cuatrimestre actual"}`, href: "#/mi-perfil/situacion-academica", tono: resumen.materiasDesaprobadas ? "alerta" : "neutro" }),
       h(Indicador, { icono: "tilde", titulo: "Materias aprobadas", valor: aprobadas, detalle: "En el ciclo actual", detalleVacio: boletin.error ? "No se pudo cargar" : "Cargando...", href: "#/mi-perfil/boletin", tono: "ok" }),
       h(Indicador, { icono: "portapapeles", titulo: "Previas pendientes", valor: resumen.previasPendientes, detalle: "De ciclos anteriores", href: "#/mi-perfil/previas", tono: resumen.previasPendientes ? "pendiente" : "neutro" })
     ),

@@ -123,6 +123,35 @@ function UserAvatarMenu() {
               ),
               h("span", null, "Mi Perfil")
             ),
+            /* Calendario escolar y docente: en todos los perfiles del personal. */
+            esAlumnoSesion(sesion)
+              ? null
+              : h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "header-user-modal__item",
+                    onClick: () => {
+                      setAbierto(false);
+                      window.location.hash = "#/calendario";
+                    }
+                  },
+                  h(
+                    "svg",
+                    {
+                      className: "header-user-modal__icon",
+                      viewBox: "0 0 24 24",
+                      fill: "none",
+                      stroke: "currentColor",
+                      strokeWidth: "2",
+                      strokeLinecap: "round",
+                      strokeLinejoin: "round"
+                    },
+                    h("rect", { x: "3", y: "4", width: "18", height: "18", rx: "2" }),
+                    h("path", { d: "M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2" })
+                  ),
+                  h("span", null, "Calendario")
+                ),
             h(
               "button",
               {
@@ -208,35 +237,6 @@ function IconBell({ className = "header-notification-icon" }) {
     },
     h("path", { d: "M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" }),
     h("path", { d: "M13.73 21a2 2 0 0 1-3.46 0" })
-  );
-}
-
-/* Acceso al Calendario escolar y docente: visible en todos los perfiles del
-   personal (el alumno tiene su propio portal). */
-function HeaderCalendarioLink() {
-  return h(
-    "a",
-    {
-      className: "header-notification-btn header-calendario-btn",
-      href: "#/calendario",
-      "aria-label": "Calendario escolar y docente",
-      title: "Calendario escolar y docente"
-    },
-    h(
-      "svg",
-      {
-        className: "header-notification-icon",
-        viewBox: "0 0 24 24",
-        fill: "none",
-        stroke: "currentColor",
-        strokeWidth: "2",
-        strokeLinecap: "round",
-        strokeLinejoin: "round",
-        "aria-hidden": "true"
-      },
-      h("rect", { x: "3", y: "4", width: "18", height: "18", rx: "2" }),
-      h("path", { d: "M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2" })
-    )
   );
 }
 
@@ -489,7 +489,6 @@ function Header({ esLogin, onAbrirSidebar }) {
       h(
         "div",
         { className: "site-header__right" },
-        mostrarSesion && !esAlumnoSesion(sesion) ? h(HeaderCalendarioLink) : null,
         mostrarSesion ? h(HeaderNotificationsMenu) : null,
         mostrarSesion ? h(UserAvatarMenu) : null
       )

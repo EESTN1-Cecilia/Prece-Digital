@@ -7,7 +7,7 @@ import { h, Encabezado, Icono } from "./componentes.js";
 const REPORTES = [
   { icono: "libro", titulo: "Boletín", texto: "Calificaciones por período y estado de cada materia. Se imprime en A4.", href: "#/mi-perfil/boletin" },
   { icono: "calendario", titulo: "Asistencias", texto: "Inasistencias, llegadas tarde y retiros anticipados, con su justificación.", href: "#/mi-perfil/asistencias" },
-  { icono: "grafico", titulo: "Situación académica", texto: "Materias con TEP, notas menores a 6 y materias pendientes.", href: "#/mi-perfil/situacion-academica" },
+  { icono: "grafico", titulo: "Situación académica", texto: "Materias desaprobadas (6 o menos) y materias pendientes.", href: "#/mi-perfil/situacion-academica" },
   { icono: "portapapeles", titulo: "Previas", texto: "Materias pendientes de aprobación de ciclos anteriores.", href: "#/mi-perfil/previas" }
 ];
 

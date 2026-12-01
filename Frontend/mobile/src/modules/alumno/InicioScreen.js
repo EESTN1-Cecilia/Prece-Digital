@@ -103,7 +103,7 @@ export default function InicioScreen({ irA }) {
       View,
       { style: estilos.grilla },
       h(Indicador, { icono: "usuario", titulo: "Ausentes", valor: resumen.ausentes, detalle: "Inasistencias registradas", tono: resumen.ausentes ? "peligro" : "neutro", onPress: () => irA("asistencias") }),
-      h(Indicador, { icono: "libro", titulo: "Materias con TEP", valor: resumen.materiasConTep, detalle: "Trayectoria en proceso", tono: resumen.materiasConTep ? "alerta" : "neutro", onPress: () => irA("reportes", "situacion") }),
+      h(Indicador, { icono: "libro", titulo: "Materias desaprobadas", valor: resumen.materiasDesaprobadas ?? 0, detalle: `6 o menos · ${resumen.etapaDesaprobadas ?? "cuatrimestre actual"}`, tono: resumen.materiasDesaprobadas ? "alerta" : "neutro", onPress: () => irA("reportes", "situacion") }),
       h(Indicador, { icono: "tilde", titulo: "Materias aprobadas", valor: aprobadas, detalle: "En el ciclo actual", detalleVacio: boletin.error ? "No se pudo cargar" : "Cargando...", tono: "ok", onPress: () => irA("boletin") }),
       h(Indicador, { icono: "portapapeles", titulo: "Previas pendientes", valor: resumen.previasPendientes, detalle: "De ciclos anteriores", tono: resumen.previasPendientes ? "pendiente" : "neutro", onPress: () => irA("reportes", "previas") })
     ),

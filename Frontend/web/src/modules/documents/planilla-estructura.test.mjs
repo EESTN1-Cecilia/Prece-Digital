@@ -35,3 +35,15 @@ test("estructura nueva: 3 parciales, inasistencias antes de la nota e intensific
   assert.equal(promedioParciales("6", "", "7"), "6.5");
   assert.equal(promedioParciales("", "", ""), "");
 });
+
+test("la valoración preliminar sigue a la nota: 7 a 10 TEA, 6 o menos TEP, 1 o ausente TED", async () => {
+  const { valoracionDeNota } = await import("./planilla-estructura.js");
+  assert.equal(valoracionDeNota("7"), "TEA");
+  assert.equal(valoracionDeNota("10"), "TEA");
+  assert.equal(valoracionDeNota("6"), "TEP");
+  assert.equal(valoracionDeNota("4.5"), "TEP");
+  assert.equal(valoracionDeNota("2"), "TEP");
+  assert.equal(valoracionDeNota("1"), "TED");
+  assert.equal(valoracionDeNota("Ausente"), "TED");
+  assert.equal(valoracionDeNota(""), "");
+});

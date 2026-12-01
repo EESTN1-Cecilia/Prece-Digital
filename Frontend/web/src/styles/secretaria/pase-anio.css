@@ -341,11 +341,6 @@
 .egr-ficha__datos strong { font-size: 14.5px; color: #0f172a; word-break: break-word; }
 .egr-ficha .pase-boton--claro { align-self: flex-start; border: 1.5px solid #bfdbfe; box-shadow: none; }
 
-/* Botón del calendario en el encabezado (todos los perfiles menos alumnos) */
-.header-calendario-btn {
-  text-decoration: none;
-}
-
 @media (max-width: 768px) {
   .pase-cabecera { padding: 20px; }
   .pase-cursos__fila { grid-template-columns: 1fr; gap: 6px; }
