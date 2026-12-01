@@ -127,7 +127,7 @@ test("si el dia ya tiene un registro cargado a mano, la planilla no lo duplica",
   assert.equal(cuerpo.data.totales.ausentes, 2);
 });
 
-test("en un mes con planilla oficial manda la planilla: T, J y AT se cuentan y lo viejo no queda", async () => {
+test("solo cuenta la planilla oficial: T, J y AT se cuentan y lo cargado por fuera no aparece", async () => {
   const alumno = alumnoSinRegistros();
   const director = await login("director@prece.local", "Director123!");
   const curso = `${alumno.curso}-${alumno.division}`;
@@ -141,7 +141,7 @@ test("en un mes con planilla oficial manda la planilla: T, J y AT se cuentan y l
     justificada: false,
     registradoPor: "test"
   });
-  /* Un registro de otro mes sin planilla sigue contando. */
+  /* Un registro de otro mes cargado por fuera de la planilla tampoco cuenta. */
   attendanceAlertsRepository.createInasistencia({
     escuelaId: alumno.escuelaId,
     alumnoId: alumno.id,
@@ -164,11 +164,11 @@ test("en un mes con planilla oficial manda la planilla: T, J y AT se cuentan y l
   assert.equal(totales.llegadasTarde, 2, "cada T suma una llegada tarde");
   assert.equal(totales.ausentesJustificados, 1, "la J cuenta como justificada");
   assert.equal(totales.ausentesParciales, 1, "AT es media falta");
-  assert.equal(totales.ausentes, 3, "J + A de la planilla + el ausente de julio");
-  assert.equal(totales.faltasComputadas, 3.5);
+  assert.equal(totales.ausentes, 2, "J + A de la planilla");
+  assert.equal(totales.faltasComputadas, 2.5);
   const fechas = cuerpo.data.detalle.map((item) => item.fecha);
   assert.ok(!fechas.includes(`${CICLO}-06-09`), "el registro viejo corregido en la planilla no aparece");
-  assert.ok(fechas.includes(`${CICLO}-07-01`));
+  assert.ok(!fechas.includes(`${CICLO}-07-01`), "lo cargado fuera de la planilla no se muestra");
 
   /* Presentes y calendario dia por dia, como la planilla. */
   assert.equal(totales.presentesDisponible, true);
@@ -178,9 +178,7 @@ test("en un mes con planilla oficial manda la planilla: T, J y AT se cuentan y l
   assert.equal(junio.dias.find((d) => d.dia === 9).codigo, "P");
   assert.equal(junio.dias.find((d) => d.dia === 5).codigo, "AT");
   assert.equal(junio.resumen.T, 2);
-  const julio = cuerpo.data.calendario.find((mes) => mes.mes === `${CICLO}-07`);
-  assert.equal(julio.conPlanilla, false);
-  assert.equal(julio.dias[0].codigo, "A");
+  assert.equal(cuerpo.data.calendario.find((mes) => mes.mes === `${CICLO}-07`), undefined, "julio no tiene planilla: no se muestra nada");
 });
 
 test("la planilla acepta AT y rechaza codigos que no existen", async () => {

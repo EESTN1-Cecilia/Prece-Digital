@@ -17,7 +17,7 @@ const DIVISIONES_7 = ["1", "2", "3"];
 const divisionesDe = (anio) => (anio <= 3 ? DIVISIONES_BASICO : anio === 7 ? DIVISIONES_7 : DIVISIONES_SUPERIOR);
 
 test("el cronograma trae todas las filas de la planilla, bien formadas", () => {
-  assert.equal(CRONOGRAMA.length, 272);
+  assert.equal(CRONOGRAMA.length, 291);
   for (const fila of CRONOGRAMA) {
     assert.match(fila.grupo, /^[1-7]\.\d{1,2}$/);
     assert.ok(["mañana", "tarde"].includes(fila.turno));

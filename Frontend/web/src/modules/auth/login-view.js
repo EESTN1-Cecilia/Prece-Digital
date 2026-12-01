@@ -267,7 +267,7 @@ export default function LoginView({ titulo = "Iniciar Sesión" }) {
           h(
             "a",
             {
-              href: "mailto:Prece.Digital.Soporte@gmail.com",
+              href: "mailto:digitalprece@gmail.com",
               className: "login-action-link login-action-link--support"
             },
             "Soporte"

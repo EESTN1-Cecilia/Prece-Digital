@@ -1,6 +1,8 @@
 import { filtrarPorCurso, alcanceDe, claveCurso } from "../preceptor-assignments/alcance.mjs";
 import studentRepository from "./students.repository.mjs";
 import workshopsRepository from "../workshops/workshops.repository.mjs";
+import tutorsService from "../tutors/tutors.service.mjs";
+import tutorsRepository from "../tutors/tutors.repository.mjs";
 import { conflicto, errorDeValidacion, noEncontrado } from "../../utils/api-error.mjs";
 import {
   CONDICIONES_VALIDAS,
@@ -359,6 +361,94 @@ function paginacion(total, pagina, porPagina) {
   };
 }
 
+/* Fila de la plantilla completa de carga masiva: trae los mismos datos que la
+   ficha individual. Se valida con las mismas reglas que el alta; si falla, la
+   fila se informa (con su numero y motivo) y el resto sigue importandose. */
+function fechaIso(valor) {
+  if (valor === undefined || valor === null || String(valor).trim() === "") return null;
+  const texto = String(valor).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(texto)) return texto;
+  const m = texto.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  if (!m) return texto;
+  const anio = m[3].length === 2 ? `20${m[3]}` : m[3];
+  return `${anio}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+}
+
+function importarFilaCompleta(item, user, escuelaId) {
+  const errores = [];
+  const datos = {};
+  for (const campo of CAMPOS_EDITABLES) {
+    if (item[campo] !== undefined && item[campo] !== null && String(item[campo]).trim() !== "") datos[campo] = item[campo];
+  }
+  if (datos.dni !== undefined) datos.dni = soloDigitos(datos.dni);
+  if (datos.cuil !== undefined) datos.cuil = soloDigitos(datos.cuil);
+  if (datos.fechaNacimiento !== undefined) datos.fechaNacimiento = fechaIso(datos.fechaNacimiento);
+  if (datos.curso !== undefined) datos.curso = Number(String(datos.curso).replace(/\D/g, "")) || datos.curso;
+  if (datos.division !== undefined) datos.division = String(datos.division).replace(/\D/g, "") || datos.division;
+  if (datos.condicion !== undefined) datos.condicion = String(datos.condicion).trim().toLowerCase();
+
+  /* Mismos obligatorios que la ficha individual. */
+  const obligatorios = { cuil: "El CUIL es obligatorio.", genero: "El género es obligatorio.", fechaNacimiento: "La fecha de nacimiento es obligatoria." };
+  for (const [campo, mensaje] of Object.entries(obligatorios)) {
+    if (!datos[campo]) errores.push({ field: campo, message: mensaje });
+  }
+  if (!item.fechaIngreso || String(item.fechaIngreso).trim() === "") errores.push({ field: "fechaIngreso", message: "La fecha de ingreso es obligatoria." });
+
+  const entrada = sanitizarEntrada(datos, { creacion: true }, errores);
+  if (!entrada.curso || !entrada.division) errores.push({ field: "curso", message: "Curso y división son obligatorios." });
+  validarLugarNacimiento(entrada, errores, { requerido: true });
+  const cursoDivision = resolverCursoDivision(entrada, errores);
+
+  const fechaAlta = fechaIso(item.fechaIngreso);
+  if (fechaAlta && !fechaValida(fechaAlta)) errores.push({ field: "fechaIngreso", message: "La fecha de ingreso no es válida (dd/mm/aaaa)." });
+  const estado = String(item.estado ?? "activo").trim().toLowerCase();
+  if (estado && !["activo", "inactivo"].includes(estado)) errores.push({ field: "estado", message: "El estado es Activo o Inactivo." });
+
+  if (errores.length > 0) return { error: errores };
+
+  const existente = studentRepository.findByDni(entrada.dni);
+  let registro;
+  let accion;
+  if (existente) {
+    const { dni: _dni, ...cambios } = entrada;
+    registro = studentRepository.update(existente.id, { ...cambios, ...cursoDivision, ...(fechaAlta ? { fechaAlta } : {}), isActive: estado !== "inactivo" });
+    accion = "actualizado";
+  } else {
+    registro = studentRepository.create({ escuelaId, ...entrada, ...cursoDivision, ...(fechaAlta ? { fechaAlta } : {}) });
+    if (estado === "inactivo") registro = studentRepository.update(registro.id, { isActive: false });
+    accion = "creado";
+  }
+
+  /* Tutor principal: se crea (o se reutiliza por DNI) y se vincula al alumno. */
+  const avisos = [];
+  const tutor = item.tutor ?? {};
+  if (tutor.nombre && tutor.apellido && soloDigitos(tutor.dni)) {
+    try {
+      const dniTutor = soloDigitos(tutor.dni);
+      let tutorId = tutorsRepository.findTutorByDni(dniTutor, escuelaId)?.id;
+      if (!tutorId) {
+        tutorId = tutorsService.create({
+          nombre: String(tutor.nombre).trim(),
+          apellido: String(tutor.apellido).trim(),
+          dni: dniTutor,
+          cuil: soloDigitos(tutor.cuil) || undefined,
+          telefono: tutor.telefono ? String(tutor.telefono).trim() : undefined,
+          email: tutor.email ? String(tutor.email).trim().toLowerCase() : undefined,
+          escuelaId
+        }, user).body.data.id;
+      }
+      if (!tutorsRepository.findRelationByPair(registro.id, tutorId)) {
+        tutorsService.associate(registro.id, { tutorId, parentesco: String(tutor.parentesco || "tutor").trim().toLowerCase().replace(/\s+/g, "_"), responsablePrincipal: true, autorizadoRetiro: true }, user);
+      }
+    } catch (error) {
+      const detalle = error?.details?.map?.((d) => d.message).join(" ") || error?.message || "error desconocido";
+      avisos.push(`Tutor no vinculado: ${detalle}`);
+    }
+  }
+
+  return { registro, accion, avisos };
+}
+
 const studentService = {
   create(datos, user) {
     const errores = [];
@@ -403,8 +493,25 @@ const studentService = {
     let actualizados = 0;
     const creados = [];
 
+    const rechazados = [];
+    const avisos = [];
+
     for (let i = 0; i < elementos.length; i++) {
       const item = elementos[i];
+      if (item?.completo) {
+        const resultado = importarFilaCompleta(item, user, escuelaId);
+        const fila = item.fila ?? i + 1;
+        const quien = [item.apellido, item.nombre].filter(Boolean).join(", ") || `Fila ${fila}`;
+        if (resultado.error) {
+          rechazados.push({ fila, alumno: quien, errores: resultado.error.map((e) => e.message) });
+          continue;
+        }
+        if (resultado.accion === "creado") importados++;
+        else actualizados++;
+        creados.push(resultado.registro);
+        for (const aviso of resultado.avisos) avisos.push({ fila, alumno: quien, aviso });
+        continue;
+      }
       let nombreRaw = String(item.nombre || item.nombreCompleto || "").trim();
       if (!nombreRaw) continue;
 
@@ -515,7 +622,7 @@ const studentService = {
       accion: "bulk_import",
       usuarioId: user.id,
       registroId: "bulk",
-      valorNuevo: { total: elementos.length, importados, actualizados }
+      valorNuevo: { total: elementos.length, importados, actualizados, rechazados: rechazados.length }
     });
 
     return {
@@ -525,6 +632,8 @@ const studentService = {
           total: elementos.length,
           importados,
           actualizados,
+          rechazados,
+          avisos,
           estudiantes: creados.map(vista)
         }
       }

@@ -17,8 +17,9 @@ test("anillos: sesiones por taller de cada curso y el grupo que falta", () => {
   const cuartoTres = anillos.cursos.find((curso) => curso.etiqueta === "4° 3");
   assert.equal(cuartoTres.total, cuartoTres.talleres.reduce((suma, item) => suma + item.sesiones, 0));
   const programacion = cuartoTres.talleres.find((item) => item.taller === "Laboratorio de Programación");
-  assert.deepEqual(programacion.faltan, ["4.7"]);
-  assert.ok(anillos.faltantes >= 1);
+  /* La planilla del 10-11-26 ya trae Laboratorio de Programación de 4.7 (viernes). */
+  assert.deepEqual(programacion.faltan, []);
+  assert.equal(programacion.sesiones, 2);
 });
 
 test("semana: los bloques de cada curso por día, con grupo y horario", () => {

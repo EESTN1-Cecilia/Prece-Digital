@@ -8,6 +8,7 @@ import { apiRoutes } from "../routes/index.mjs";
 import { seedAuthData } from "../database/seeds/auth.seed.mjs";
 import { seedCourseChanges } from "../database/seeds/course-changes.seed.mjs";
 import studentRepository from "../modules/students/students.repository.mjs";
+import { getStore } from "../database/memory-store.mjs";
 
 const PUERTO = 4031;
 const base = `http://127.0.0.1:${PUERTO}`;
@@ -43,6 +44,9 @@ before(async () => {
   alumno("pa-4", 3, "6");
   alumno("pa-5", 7, "3", { orientacion: "Técnico en Programación", email: "egresa@correo.com" });
   alumno("pa-6", 7, "3", { orientacion: "Técnico en Programación" });
+  alumno("pt-1", 3, "1");
+  alumno("pt-2", 3, "1");
+  alumno("pt-3", 3, "1");
   servidor = createApp(apiRoutes);
   await new Promise((listo) => servidor.listen(PUERTO, listo));
   secretaria = await login("secretaria@prece.local", "Secretaria123!");
@@ -95,6 +99,8 @@ test("rechaza una división de destino que no existe (422)", async () => {
 });
 
 test("los alumnos de 7.° pasan a Egresados con su legajo y quedan dados de baja", async () => {
+  getStore().gradesCalificaciones ??= new Map();
+  getStore().gradesCalificaciones.set("cal-egr-1", { id: "cal-egr-1", alumnoId: "pa-5", materia: "Matemática", nota: 9 });
   const r = await pedir("POST", "/api/v1/movimientos-cursos/pase-de-anio", secretaria, { anio: 2026, curso: 7, division: "3", alumnoIds: ["pa-5"] });
   assert.equal(r.status, 201);
   assert.equal(r.cuerpo.data.tipo, "egreso");
@@ -111,7 +117,36 @@ test("los alumnos de 7.° pasan a Egresados con su legajo y quedan dados de baja
 
   const detalle = await pedir("GET", `/api/v1/egresados/${fila.id}`, secretaria);
   assert.equal(detalle.cuerpo.data.legajo.id, "pa-5");
+  assert.equal(detalle.cuerpo.data.resumenDatos.gradesCalificaciones, 1);
+  assert.equal(detalle.cuerpo.data.datosAsociados.gradesCalificaciones[0].nota, 9);
 
   const otraVez = await pedir("POST", "/api/v1/movimientos-cursos/pase-de-anio", secretaria, { anio: 2026, curso: 7, division: "3", alumnoIds: ["pa-5"] });
   assert.equal(otraVez.cuerpo.data.exitosos, 0);
+});
+
+test("de 3.° a 4.° cada alumno puede ir a su tecnicatura y uno a otro curso", async () => {
+  const r = await pedir("POST", "/api/v1/movimientos-cursos/pase-de-anio", secretaria, {
+    anio: 2026, curso: 3, division: "1", alumnoIds: ["pt-1", "pt-2", "pt-3"],
+    destinos: { "pt-1": { curso: 4, division: "1" }, "pt-2": { curso: 4, division: "3" }, "pt-3": { curso: 3, division: "2" } }
+  });
+  assert.equal(r.status, 201);
+  assert.equal(r.cuerpo.data.exitosos, 3);
+  assert.equal(r.cuerpo.data.destino, null);
+  assert.equal(studentRepository.findById("pt-1").orientacion, "Técnico en Informática");
+  assert.equal(studentRepository.findById("pt-2").orientacion, "Técnico en Programación");
+  const otro = studentRepository.findById("pt-3");
+  assert.equal(otro.curso, 3);
+  assert.equal(otro.division, "2");
+  assert.equal(r.cuerpo.data.movimientos.find((m) => m.alumnoId === "pt-3").cursoNuevo, 3);
+});
+
+test("un destino inexistente se informa sin frenar a los demás", async () => {
+  alumno("pt-4", 5, "1");
+  alumno("pt-5", 5, "1");
+  const r = await pedir("POST", "/api/v1/movimientos-cursos/pase-de-anio", secretaria, {
+    anio: 2026, curso: 5, division: "1", divisionDestino: "1", alumnoIds: ["pt-4", "pt-5"], destinos: { "pt-5": { curso: 6, division: "9" } }
+  });
+  assert.equal(r.cuerpo.data.exitosos, 1);
+  assert.equal(r.cuerpo.data.fallidos, 1);
+  assert.equal(studentRepository.findById("pt-4").curso, 6);
 });

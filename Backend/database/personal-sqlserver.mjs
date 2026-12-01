@@ -5,6 +5,7 @@
      usuarios <- docentes
      usuarios <- asignaciones_docentes -> materias, anios_divisiones, grupos_taller
      asignaciones_docentes <- asignaciones_docentes_horarios   (dia y hora)
+     usuarios <- asignaciones_preceptores -> anios_divisiones   (cursos del preceptor)
 
    El store en memoria sigue siendo el cache que leen los servicios (sincronico). Este
    modulo hace dos cosas:
@@ -74,14 +75,18 @@ export function crearPersonalRelacional() {
     if (!ciclo) throw new Error("No hay un ciclo lectivo activo en ciclos_lectivos.");
 
     const roles = new Map((await consultar("SELECT id, codigo FROM roles")).map((fila) => [fila.codigo, fila.id]));
-    contextoCache = { escuelaId: escuela.id, cicloId: ciclo.id, roles };
+    const [tablaPreceptores] = await consultar("SELECT OBJECT_ID(N'dbo.asignaciones_preceptores', N'U') AS id");
+    const conPreceptores = Boolean(tablaPreceptores?.id);
+    if (!conPreceptores) console.warn("[personal] falta la tabla asignaciones_preceptores (005_personal_docentes.sql): los cursos de los preceptores no se guardan.");
+    contextoCache = { escuelaId: escuela.id, cicloId: ciclo.id, roles, conPreceptores };
     return contextoCache;
   }
 
   /* ---------------------------------------------------------------- carga inicial */
 
   async function cargar(store) {
-    const { cicloId } = await contexto();
+    const ctxCarga = await contexto();
+    const { cicloId } = ctxCarga;
 
     const filas = await consultar(`SELECT id, nombre, apellido, dni, email, telefono, password_hash, activo, ultimo_acceso,
         creado_en, actualizado_en, debe_cambiar_password, password_actualizada_en
@@ -95,6 +100,18 @@ export function crearPersonalRelacional() {
       LEFT JOIN anios_divisiones ad ON ad.id = a.anio_division_id
       LEFT JOIN grupos_taller g ON g.id = a.grupo_taller_id
       WHERE a.activo = 1 AND a.ciclo_lectivo_id = @ciclo ORDER BY a.id`, { ciclo: cicloId });
+    /* Cursos de cada preceptor (los asigna Direccion), del ciclo activo. */
+    const cursosPreceptor = new Map();
+    if (ctxCarga.conPreceptores) {
+      const filasPrec = await consultar(`SELECT ap.usuario_id, ad.anio_curso, ad.division, ap.creado_en
+        FROM asignaciones_preceptores ap JOIN anios_divisiones ad ON ad.id = ap.anio_division_id
+        WHERE ap.activo = 1 AND ad.ciclo_lectivo_id = @ciclo ORDER BY ad.anio_curso, ad.division`, { ciclo: cicloId });
+      for (const fila of filasPrec) {
+        const lista = cursosPreceptor.get(fila.usuario_id) ?? [];
+        lista.push({ curso: Number(fila.anio_curso), division: String(fila.division), actualizadoEn: fila.creado_en?.toISOString?.().slice(0, 10) ?? null });
+        cursosPreceptor.set(fila.usuario_id, lista);
+      }
+    }
     const horarios = await consultar(`SELECT asignacion_docente_id, dia_semana,
         CONVERT(CHAR(5), hora_desde, 108) AS desde, CONVERT(CHAR(5), hora_hasta, 108) AS hasta
       FROM asignaciones_docentes_horarios ORDER BY dia_semana`);
@@ -154,7 +171,7 @@ export function crearPersonalRelacional() {
         dni: fila.dni.startsWith(PREFIJO_DNI_PENDIENTE) ? null : fila.dni,
         telefono: fila.telefono,
         cargoDocente,
-        assignments: rolesUsuario.map((role) => ({ role })),
+        assignments: rolesUsuario.map((role) => (role === "preceptor" ? { role, cursos: cursosPreceptor.get(fila.id) ?? [] } : { role })),
         isActive: Boolean(fila.activo),
         deactivatedAt: fila.activo ? null : fila.actualizado_en.toISOString(),
         createdAt: fila.creado_en.toISOString(),
@@ -188,7 +205,8 @@ export function crearPersonalRelacional() {
   function firmaDe(store) {
     return JSON.stringify([
       [...store.users.values()].filter(esPersonal).map((u) => [u.id, u.email, u.passwordHash, u.isActive, u.nombre, u.apellido,
-        u.displayName, u.dni, u.telefono, u.mustChangePassword, u.lastLoginAt, u.assignments.map((a) => a.role)]),
+        u.displayName, u.dni, u.telefono, u.mustChangePassword, u.lastLoginAt,
+        u.assignments.map((a) => [a.role, (a.cursos ?? []).map((c) => `${c.curso}-${c.division}`)])]),
       store.catedras.filter((c) => c.profesor).map((c) => [c.id, c.profesor.id, c.materia, c.anio, c.numDivision, c.modulos,
         c.situacionRevista, c.docenteSuplido, c.grupoTaller, c.dias, c.horaDesde, c.horaHasta])
     ]);
@@ -264,6 +282,39 @@ export function crearPersonalRelacional() {
     }
 
     return id;
+  }
+
+  /* Cursos del preceptor -> asignaciones_preceptores (solo los del ciclo activo).
+     Lo que ya no tiene queda inactivo (no se borra: queda el historial). */
+  async function sincronizarPreceptor(q, ctx, usuario, dbId, caches) {
+    if (!ctx.conPreceptores) return;
+    const esPreceptor = usuario.isActive && usuario.assignments.some((a) => a.role === "preceptor");
+    const deseados = new Set();
+    if (esPreceptor) {
+      for (const curso of usuario.assignments.filter((a) => a.role === "preceptor").flatMap((a) => a.cursos ?? [])) {
+        const id = caches.cursos.get(`${Number(curso.curso)}-${String(curso.division)}`);
+        if (id) deseados.add(id);
+        else console.warn(`[personal] ${usuario.email}: el curso ${curso.curso}-${curso.division} no existe en anios_divisiones; no se guarda.`);
+      }
+    }
+    const delCiclo = new Set(caches.cursos.values());
+    const actuales = (await q("SELECT id, anio_division_id, activo FROM asignaciones_preceptores WHERE usuario_id = @id", { id: dbId }))
+      .filter((fila) => delCiclo.has(fila.anio_division_id));
+    const porCurso = new Map(actuales.map((fila) => [fila.anio_division_id, fila]));
+    for (const cursoId of deseados) {
+      const fila = porCurso.get(cursoId);
+      if (!fila) {
+        await q("INSERT INTO asignaciones_preceptores (escuela_id, usuario_id, anio_division_id, activo) VALUES (@escuela, @usuario, @curso, 1)",
+          { escuela: ctx.escuelaId, usuario: dbId, curso: cursoId });
+      } else if (!fila.activo) {
+        await q("UPDATE asignaciones_preceptores SET activo = 1 WHERE id = @id", { id: fila.id });
+      }
+    }
+    for (const fila of actuales) {
+      if (fila.activo && !deseados.has(fila.anio_division_id)) {
+        await q("UPDATE asignaciones_preceptores SET activo = 0 WHERE id = @id", { id: fila.id });
+      }
+    }
   }
 
   async function sincronizarDocente(q, ctx, store, usuario, dbId, caches) {
@@ -403,6 +454,7 @@ export function crearPersonalRelacional() {
       /* Las catedras todavia apuntan al id en memoria (usuario.id): se escriben antes de renumerar. */
       for (const [usuario, dbId] of filasUsuario) {
         await sincronizarDocente(q, ctx, store, usuario, dbId, caches);
+        await sincronizarPreceptor(q, ctx, usuario, dbId, caches);
       }
 
       /* Bajas: la cuenta queda inactiva, sin roles ni catedras, asi no se vuelve a cargar.
@@ -414,6 +466,7 @@ export function crearPersonalRelacional() {
         await q("UPDATE usuario_roles SET activo = 0 WHERE usuario_id = @id", { id: fila.id });
         await q("UPDATE asignaciones_docentes SET activo = 0 WHERE docente_id = @id", { id: fila.id });
         await q("UPDATE docentes SET activo = 0 WHERE usuario_id = @id", { id: fila.id });
+        if (ctx.conPreceptores) await q("UPDATE asignaciones_preceptores SET activo = 0 WHERE usuario_id = @id", { id: fila.id });
       }
       return filasUsuario;
     }).then((filasUsuario) => {

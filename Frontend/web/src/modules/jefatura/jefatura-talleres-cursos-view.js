@@ -57,6 +57,8 @@ function CabeceraCurso({ curso, onAbrirCurso }) {
 export default function TalleresCursosSector({ divisiones, onAbrirCurso }) {
   const [ciclo, setCiclo] = useState("superior");
   const [anio, setAnio] = useState(4);
+  /* La semana de talleres es larga: arranca plegada y se despliega a pedido. */
+  const [semanaAbierta, setSemanaAbierta] = useState(false);
 
   const talleres = useMemo(() => talleresDelAnio(anio), [anio]);
   const anillos = useMemo(() => anillosDelAnio(anio, divisiones), [anio, divisiones]);
@@ -149,12 +151,41 @@ export default function TalleresCursosSector({ divisiones, onAbrirCurso }) {
         /* B: semana de talleres */
         h(
           "article",
-          { className: "jf-tc-semana" },
-          h("h3", null, "Semana de talleres"),
-          h("p", { className: "jf-tc__sub" }, "Qué taller tiene cada curso, día por día, con el grupo y el horario."),
+          { className: `jf-tc-semana${semanaAbierta ? " jf-tc-semana--abierta" : ""}` },
           h(
+            "button",
+            {
+              type: "button",
+              className: "jf-tc-semana__cabecera",
+              "aria-expanded": semanaAbierta,
+              "aria-controls": "jf-tc-semana-contenido",
+              onClick: () => setSemanaAbierta((abierta) => !abierta)
+            },
+            h(
+              "span",
+              { className: "jf-tc-semana__titulos" },
+              h("h3", null, "Semana de talleres"),
+              h("span", { className: "jf-tc__sub" }, "Qué taller tiene cada curso, día por día, con el grupo y el horario.")
+            ),
+            h(
+              "span",
+              { className: "jf-tc-semana__resumen" },
+              `${semana.cursos.reduce((total, curso) => total + curso.dias.reduce((suma, dia) => suma + dia.bloques.length, 0), 0)} clases`
+            ),
+            h(
+              "span",
+              { className: "jf-tc-semana__accion" },
+              semanaAbierta ? "Ocultar" : "Ver semana",
+              h(
+                "svg",
+                { className: "jf-tc-semana__chevron", width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
+                h("polyline", { points: "6 9 12 15 18 9" })
+              )
+            )
+          ),
+          semanaAbierta && h(
             "div",
-            { className: "jf-tc-semana__wrap" },
+            { className: "jf-tc-semana__wrap", id: "jf-tc-semana-contenido" },
             h(
               "table",
               { className: "jf-tc-semana__tabla" },

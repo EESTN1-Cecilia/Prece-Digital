@@ -6928,3 +6928,48 @@
 /* Destinatarios nuevos de los informes */
 .director-informe-badge--personal { background: #ecfeff; color: #0e7490; }
 .director-informe-badge--todos { background: #f5f3ff; color: #6d28d9; }
+
+/* =========================================================================
+   Materias por curso (ABM, tabla dbo.materias_curso)
+   ========================================================================= */
+.materias-curso { display: grid; gap: 16px; padding: 4px 0 8px; }
+.materias-curso__barra { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.materias-curso__filtros { display: grid; grid-template-columns: repeat(2, minmax(150px, 200px)); gap: 12px; }
+.materias-curso__almacen { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; }
+.materias-curso__almacen::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+.materias-curso__almacen--sqlserver { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.materias-curso__almacen--sqlserver::before { background: #10b981; }
+.materias-curso__almacen--memoria { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.materias-curso__almacen--memoria::before { background: #f59e0b; }
+.materias-curso__cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.materias-curso__cabecera h3 { margin: 0; font-size: 17px; color: #0f172a; }
+.materias-curso__cabecera p { margin: 2px 0 0; font-size: 13px; color: #64748b; }
+.materias-curso__acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.materias-curso__btn { min-height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+.materias-curso__btn:hover:not(:disabled) { background: #1d4ed8; }
+.materias-curso__btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.materias-curso__btn--sec { background: #fff; color: #1d4ed8; border-color: #bfdbfe; }
+.materias-curso__btn--sec:hover:not(:disabled) { background: #eff6ff; }
+.materias-curso__alta { display: grid; grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr) 110px auto; align-items: end; gap: 12px; padding: 14px; border: 1px dashed #cbd5e1; border-radius: 12px; background: #f8fafc; }
+.materias-curso__campo { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: #475569; }
+.materias-curso__campo input, .materias-curso__input { width: 100%; min-height: 38px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #fff; color: #0f172a; box-sizing: border-box; }
+.materias-curso__campo input:focus-visible, .materias-curso__input:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.materias-curso__input--corto { max-width: 80px; }
+.materias-curso__tabla-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 12px; }
+.materias-curso__num { width: 40px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.materias-curso__area { color: #64748b; font-size: 12.5px; }
+.materias-curso__vacio { text-align: center; color: #64748b; padding: 28px 16px !important; }
+.materias-curso__tipo { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eff6ff; color: #1d4ed8; }
+.materias-curso__tipo--taller { background: #fff7ed; color: #c2410c; }
+.materias-curso__fila-acciones { text-align: right; white-space: nowrap; }
+.materias-curso__link { border: 0; background: none; padding: 6px 8px; font-size: 13px; font-weight: 600; color: #2563eb; cursor: pointer; border-radius: 6px; }
+.materias-curso__link:hover:not(:disabled) { background: #eff6ff; }
+.materias-curso__link--gris { color: #64748b; }
+.materias-curso__link--rojo { color: #dc2626; }
+.materias-curso__link--rojo:hover:not(:disabled) { background: #fef2f2; }
+@media (max-width: 720px) {
+  .materias-curso__filtros { grid-template-columns: 1fr 1fr; width: 100%; }
+  .materias-curso__alta { grid-template-columns: 1fr 1fr; }
+  .materias-curso__campo--ancho { grid-column: 1 / -1; }
+  .materias-curso__alta .materias-curso__btn { grid-column: 1 / -1; }
+}

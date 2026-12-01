@@ -1,3 +1,4 @@
+import { getStore } from "../../database/memory-store.mjs";
 import studentRepository from "../students/students.repository.mjs";
 import {
   ANIO_MAXIMO,
@@ -340,7 +341,32 @@ function vistaEgresado(registro, { completo = false } = {}) {
     responsable: registro.responsable ?? null,
     creadoEn: registro.creadoEn
   };
-  return completo ? { ...vista, legajo: registro.legajo ?? null } : vista;
+  if (!completo) return vista;
+  const datos = registro.datosAsociados ?? {};
+  return {
+    ...vista,
+    legajo: registro.legajo ?? null,
+    datosAsociados: datos,
+    resumenDatos: Object.fromEntries(Object.entries(datos).map(([coleccion, lista]) => [coleccion, Array.isArray(lista) ? lista.length : 0]))
+  };
+}
+
+/* Colecciones que no son "datos del alumno" aunque lo mencionen. */
+const COLECCIONES_EXCLUIDAS = new Set(["students", "egresados", "studentsAudit", "auditLogs", "errorLogs", "loginAttempts", "refreshTokens", "users", "devices"]);
+
+/* Copia de todo lo que esta cargado a nombre del alumno en cualquier coleccion
+   (calificaciones, asistencias, inasistencias, tutores, observaciones, etc.). */
+export function datosAsociadosDe(alumnoId) {
+  const store = getStore();
+  const resultado = {};
+  for (const [coleccion, valor] of Object.entries(store)) {
+    if (COLECCIONES_EXCLUIDAS.has(coleccion)) continue;
+    const items = valor instanceof Map ? [...valor.values()] : Array.isArray(valor) ? valor : null;
+    if (!items) continue;
+    const delAlumno = items.filter((item) => item && typeof item === "object" && [item.alumnoId, item.studentId, item.estudianteId].some((id) => id !== undefined && String(id) === String(alumnoId)));
+    if (delAlumno.length > 0) resultado[coleccion] = JSON.parse(JSON.stringify(delAlumno));
+  }
+  return resultado;
 }
 
 function yaPasoDeAnio(alumnoId, anio) {
@@ -405,11 +431,30 @@ function nombreDe(alumno) {
   return `${alumno.apellido}, ${alumno.nombre}`;
 }
 
+/* Destino propio de cada alumno (opcional): { [alumnoId]: { curso, division } }.
+   Sirve para mandar a un alumno a otro curso o, de 3.° a 4.°, elegir su tecnicatura. */
+function destinosPorAlumno(body) {
+  const crudo = body?.destinos;
+  if (crudo === undefined || crudo === null) return new Map();
+  if (typeof crudo !== "object" || Array.isArray(crudo)) {
+    throw errorDeValidacion([{ field: "destinos", message: "destinos debe ser un objeto { alumnoId: { curso, division } }." }]);
+  }
+  const mapa = new Map();
+  for (const [alumnoId, destino] of Object.entries(crudo)) {
+    const cursoD = Number(String(destino?.curso ?? "").trim());
+    const divisionD = String(destino?.division ?? "").trim();
+    mapa.set(String(alumnoId), { curso: cursoD, division: divisionD });
+  }
+  return mapa;
+}
+
 function promoverCurso({ anio, curso, division, escuelaId, elegidos, fallidos }, body, user) {
   const cursoDestino = curso + 1;
   const divisionDestino = String(body?.divisionDestino ?? "").trim();
   const destino = divisionDestino ? buscarDivision(cursoDestino, divisionDestino) : null;
-  if (!destino) {
+  const propios = destinosPorAlumno(body);
+  const faltaDestino = elegidos.some((alumno) => !propios.has(alumno.id));
+  if (!destino && faltaDestino) {
     throw errorDeValidacion([{ field: "divisionDestino", message: `Elegí una división de ${cursoDestino}° que exista.` }]);
   }
 
@@ -423,13 +468,23 @@ function promoverCurso({ anio, curso, division, escuelaId, elegidos, fallidos },
         fallidos.push({ alumnoId: alumno.id, alumno: nombreDe(alumno), exito: false, error: { code: "CONFLICT", message: `Ya pasó de año en el ciclo ${anio}.` } });
         continue;
       }
-      const preparado = prepararMovimientoItem({ alumnoId: alumno.id, tipo: "promocion", cursoNuevo: cursoDestino, divisionNueva: divisionDestino, base: { errores: [], base } });
+      const propio = propios.get(alumno.id);
+      const cursoN = propio ? propio.curso : cursoDestino;
+      const divisionN = propio ? propio.division : divisionDestino;
+      if (!buscarDivision(cursoN, divisionN)) {
+        fallidos.push({ alumnoId: alumno.id, alumno: nombreDe(alumno), exito: false, error: { code: "VALIDATION_ERROR", message: `El curso ${cursoN}° ${divisionN} no existe.` } });
+        continue;
+      }
+      /* Al curso siguiente es una promoción; a cualquier otro curso, un cambio de curso
+         (o de división si queda en el mismo año). */
+      const tipo = cursoN === curso + 1 ? "promocion" : cursoN === curso ? "cambio_division" : "cambio_curso";
+      const preparado = prepararMovimientoItem({ alumnoId: alumno.id, tipo, cursoNuevo: cursoN, divisionNueva: divisionN, base: { errores: [], base } });
       if (!preparado.ok) {
         fallidos.push({ alumnoId: alumno.id, alumno: nombreDe(alumno), exito: false, error: preparado.error });
         continue;
       }
       const grupoTaller = alumno.grupoTaller ?? null;
-      const movimiento = aplicarMovimiento({ ...preparado.data, tipo: "promocion" }, user, operacionId, { paseDeAnio: true });
+      const movimiento = aplicarMovimiento({ ...preparado.data, tipo }, user, operacionId, { paseDeAnio: true });
       /* El grupo de taller es del año que termina: Jefatura arma los del año nuevo. */
       if (grupoTaller !== null) studentRepository.update(alumno.id, { grupoTaller: null });
       aplicados.push({ movimiento, grupoTaller });
@@ -480,7 +535,7 @@ function promoverCurso({ anio, curso, division, escuelaId, elegidos, fallidos },
         operacionId: aplicados.length > 0 ? operacionId : null,
         anio,
         origen: { curso, division },
-        destino: { curso: cursoDestino, division: divisionDestino, turno: destino.turno, tecnicatura: destino.orientacion ?? null },
+        destino: destino ? { curso: cursoDestino, division: divisionDestino, turno: destino.turno, tecnicatura: destino.orientacion ?? null } : null,
         total: movimientos.length,
         exitosos: aplicados.length,
         fallidos: fallidos.length,
@@ -518,7 +573,9 @@ function egresarCurso({ anio, curso, division, escuelaId, elegidos, fallidos }, 
         responsableId: actorDel(user),
         responsable: nombreActor(user),
         /* Copia completa del legajo: aunque el alumno se edite o se borre, Secretaría conserva sus datos. */
-        legajo
+        legajo,
+        /* Y de todo lo cargado a su nombre (notas, asistencias, tutores, observaciones...). */
+        datosAsociados: datosAsociadosDe(alumno.id)
       });
       const antes = { isActive: legajo.isActive, fechaBaja: legajo.fechaBaja ?? null, motivoBaja: legajo.motivoBaja ?? null, egresado: legajo.egresado ?? false, anioEgreso: legajo.anioEgreso ?? null };
       studentRepository.deactivate(alumno.id, fecha, `Egresado/a ${alumno.orientacion ? `(${alumno.orientacion}) ` : ""}- ciclo ${anio}`);

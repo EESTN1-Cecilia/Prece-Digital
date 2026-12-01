@@ -136,8 +136,9 @@ test("alumno de la nomina local: las notas de prueba son visibles en el portal",
   assert.equal(portal.materias.length, 11);
   assert.equal(materia(portal, "Matematicas").calificacionFinal.valor, "4");
   assert.equal(materia(portal, "Educacion fisica").periodos.c1.resultado.valor, "10");
-  assert.equal(portal.inasistencias.ausentes, 4);
-  assert.equal(portal.inasistencias.ausentesJustificados, 1);
+  /* El portal toma la asistencia solo de la planilla del preceptor: las
+     ausencias cargadas por fuera de ella no se cuentan. */
+  assert.equal(portal.inasistencias.ausentes, 0);
   assert.deepEqual(portal.materiasPendientes.map((previa) => previa.materia).sort(), ["Ingles", "Matematicas"]);
 });
 

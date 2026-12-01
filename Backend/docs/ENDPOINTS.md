@@ -2,7 +2,7 @@
 
 <!-- Archivo generado por `npm run docs:endpoints` desde routes/index.mjs. No editar a mano. -->
 
-Total: 479 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
+Total: 486 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
 
 ## health
 
@@ -707,6 +707,18 @@ Total: 479 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo
 | POST | `/api/v1/devices` | sesion valida |
 | GET | `/api/v1/devices` | sesion valida |
 | DELETE | `/api/v1/devices/:deviceId` | sesion valida |
+
+## materias-curso
+
+| Metodo | Ruta | Permiso |
+| --- | --- | --- |
+| GET | `/api/v1/materias-curso` | `academics.read` |
+| GET | `/api/v1/materias-curso/estado` | `academics.read` |
+| POST | `/api/v1/materias-curso/cargar-plan` | `academics.write` |
+| GET | `/api/v1/materias-curso/:materiaCursoId` | `academics.read` |
+| POST | `/api/v1/materias-curso` | `academics.write` |
+| PATCH | `/api/v1/materias-curso/:materiaCursoId` | `academics.write` |
+| DELETE | `/api/v1/materias-curso/:materiaCursoId` | `academics.write` |
 
 ## curriculum
 

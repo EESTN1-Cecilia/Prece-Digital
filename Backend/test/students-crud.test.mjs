@@ -512,3 +512,49 @@ test("carga masiva de alumnos registra estudiantes y los refleja en cursos y div
   const div73 = resDivisiones.cuerpo.data.find((d) => d.id === "7-3");
   assert.ok(div73 && div73.cantidad >= 1);
 });
+function cuilDe(prefijo, dni) {
+  const base = `${prefijo}${String(dni).padStart(8, "0")}`;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((total, peso, i) => total + peso * Number(base[i]), 0);
+  const resto = 11 - (suma % 11);
+  return `${base}${resto === 11 ? 0 : resto === 10 ? 9 : resto}`;
+}
+
+test("carga masiva con la plantilla completa guarda todos los datos, el tutor y avisa las filas con error", async () => {
+  const director = await login("director@prece.local", "Director123!");
+  const respuesta = await pedir("POST", "/api/v1/students/bulk", {
+    token: director.accessToken,
+    body: {
+      alumnos: [
+        {
+          completo: true, fila: 7, apellido: "PLANTILLA", nombre: "COMPLETA", dni: "45.123.456", cuil: cuilDe("20", 45123456),
+          genero: "Masculino", fechaNacimiento: "15/03/2012", curso: "1", division: "2", estado: "Activo", fechaIngreso: "01/03/2026",
+          pais: "Argentina", provincia: "Buenos Aires", distrito: "Esteban Echeverría", localidad: "Monte Grande", codigoPostal: "1842",
+          direccion: "Alem 123", telefono: "1144445555", email: "completa@mail.com", condicion: "Regular",
+          tutor: { apellido: "PLANTILLA", nombre: "MADRE", dni: "30111222", parentesco: "Madre", telefono: "1155556666", email: "madre@mail.com" }
+        },
+        { completo: true, fila: 8, apellido: "SIN", nombre: "DATOS", dni: "12", curso: "9", division: "1" }
+      ]
+    }
+  });
+  assert.equal(respuesta.status, 200);
+  assert.equal(respuesta.cuerpo.data.importados, 1);
+  assert.equal(respuesta.cuerpo.data.rechazados.length, 1);
+  assert.equal(respuesta.cuerpo.data.rechazados[0].fila, 8);
+  assert.ok(respuesta.cuerpo.data.rechazados[0].errores.length >= 1);
+  assert.deepEqual(respuesta.cuerpo.data.avisos, []);
+
+  const guardado = studentRepository.findByDni("45123456");
+  assert.equal(guardado.fechaNacimiento, "2012-03-15");
+  assert.equal(guardado.fechaAlta, "2026-03-01");
+  assert.equal(guardado.cuil, cuilDe("20", 45123456));
+  assert.equal(guardado.localidad, "Monte Grande");
+  assert.equal(guardado.curso, 1);
+  assert.equal(guardado.division, "2");
+  assert.ok(guardado.dniProvisorio !== true);
+
+  const tutores = await pedir("GET", `/api/v1/students/${guardado.id}/tutors`, { token: director.accessToken });
+  assert.equal(tutores.status, 200);
+  const lista = tutores.cuerpo.data;
+  assert.ok(JSON.stringify(lista).includes("30111222"));
+});

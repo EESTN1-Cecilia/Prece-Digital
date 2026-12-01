@@ -79,7 +79,7 @@ export const ESPACIOS = {
 
 export const ALTO_CAMPO = 46;
 export const ALTO_BOTON = 46;
-export const COLOR_SOPORTE = "Prece.Digital.Soporte@gmail.com";
+export const COLOR_SOPORTE = "digitalprece@gmail.com";
 /* Paleta institucional (logo de la E.E.S. Tecnica N 1). */
 export const PORTAL = {
   bordo: "#5c0f0f",        // bordo oscuro
