@@ -1,0 +1,6 @@
+C:/PreceDigital/Prece-Digital/Frontend/mobile/android/app/.cxx/RelWithDebInfo/441ms15g/arm64-v8a/CMakeFiles/appmodules.dir
+C:/PreceDigital/Prece-Digital/Frontend/mobile/android/app/.cxx/RelWithDebInfo/441ms15g/arm64-v8a/CMakeFiles/edit_cache.dir
+C:/PreceDigital/Prece-Digital/Frontend/mobile/android/app/.cxx/RelWithDebInfo/441ms15g/arm64-v8a/CMakeFiles/rebuild_cache.dir
+C:/PreceDigital/Prece-Digital/Frontend/mobile/android/app/.cxx/RelWithDebInfo/441ms15g/arm64-v8a/safeareacontext_autolinked_build/CMakeFiles/react_codegen_safeareacontext.dir
+C:/PreceDigital/Prece-Digital/Frontend/mobile/android/app/.cxx/RelWithDebInfo/441ms15g/arm64-v8a/safeareacontext_autolinked_build/CMakeFiles/edit_cache.dir
+C:/PreceDigital/Prece-Digital/Frontend/mobile/android/app/.cxx/RelWithDebInfo/441ms15g/arm64-v8a/safeareacontext_autolinked_build/CMakeFiles/rebuild_cache.dir
