@@ -1,0 +1,72 @@
+[
+{
+  "message": "Start JSON generation. Platform version: 24 min SDK version: arm64-v8a",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "rebuilding JSON C:\\PreceDigital\\Prece-Digital\\Frontend\\mobile\\android\\app\\.cxx\\RelWithDebInfo\\441ms15g\\arm64-v8a\\android_gradle_build.json due to:",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "- a file changed",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "  - C:\\PreceDigital\\Prece-Digital\\Frontend\\mobile\\android\\app\\.cxx\\RelWithDebInfo\\441ms15g\\arm64-v8a\\build.ninja (LAST_MODIFIED_CHANGED)",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "  - C:\\PreceDigital\\Prece-Digital\\Frontend\\mobile\\android\\app\\.cxx\\RelWithDebInfo\\441ms15g\\arm64-v8a\\compile_commands.json (LAST_MODIFIED_CHANGED)",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "@echo off\n\"C:\\\\Program Files\\\\Eclipse Adoptium\\\\jdk-21.0.12.8-hotspot\\\\bin\\\\java\" ^\n  --enable-native-access ^\n  ALL-UNNAMED ^\n  --class-path ^\n  \"C:\\\\Users\\\\maite\\\\.gradle\\\\caches\\\\modules-2\\\\files-2.1\\\\com.google.prefab\\\\cli\\\\2.1.0\\\\aa32fec809c44fa531f01dcfb739b5b3304d3050\\\\cli-2.1.0-all.jar\" ^\n  com.google.prefab.cli.AppKt ^\n  --build-system ^\n  cmake ^\n  --platform ^\n  android ^\n  --abi ^\n  arm64-v8a ^\n  --os-version ^\n  24 ^\n  --stl ^\n  c++_shared ^\n  --ndk-version ^\n  27 ^\n  --output ^\n  \"C:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Temp\\\\agp-prefab-staging1849427768409556138\\\\staged-cli-output\" ^\n  \"C:\\\\Users\\\\maite\\\\.gradle\\\\caches\\\\9.4.1\\\\transforms\\\\c6ae5b0c2fc0919c70d824e952264611\\\\transformed\\\\react-android-0.88.1-release\\\\prefab\" ^\n  \"C:\\\\Users\\\\maite\\\\.gradle\\\\caches\\\\9.4.1\\\\transforms\\\\c55d5111c767af67d25a42cf7eb7300b\\\\transformed\\\\kolibri-android-0.2.4\\\\prefab\" ^\n  \"C:\\\\Users\\\\maite\\\\.gradle\\\\caches\\\\9.4.1\\\\transforms\\\\893b29d2f7f3129fe14a2eaa07172b29\\\\transformed\\\\hermes-android-260318099.0.5-release\\\\prefab\" ^\n  \"C:\\\\Users\\\\maite\\\\.gradle\\\\caches\\\\9.4.1\\\\transforms\\\\9a7aaffc445f73bf411ce35589ac8a41\\\\transformed\\\\fbjni-0.7.0\\\\prefab\"\n",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "Received process result: 0",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "keeping json folder \u0027C:\\PreceDigital\\Prece-Digital\\Frontend\\mobile\\android\\app\\.cxx\\RelWithDebInfo\\441ms15g\\arm64-v8a\u0027 but regenerating project",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "executing cmake @echo off\n\"C:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\cmake\\\\3.22.1\\\\bin\\\\cmake.exe\" ^\n  \"-HC:\\\\PreceDigital\\\\Prece-Digital\\\\node_modules\\\\react-native\\\\ReactAndroid\\\\cmake-utils\\\\default-app-setup\" ^\n  \"-DCMAKE_SYSTEM_NAME\u003dAndroid\" ^\n  \"-DCMAKE_EXPORT_COMPILE_COMMANDS\u003dON\" ^\n  \"-DCMAKE_SYSTEM_VERSION\u003d24\" ^\n  \"-DANDROID_PLATFORM\u003dandroid-24\" ^\n  \"-DANDROID_ABI\u003darm64-v8a\" ^\n  \"-DCMAKE_ANDROID_ARCH_ABI\u003darm64-v8a\" ^\n  \"-DANDROID_NDK\u003dC:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\ndk\\\\27.1.12297006\" ^\n  \"-DCMAKE_ANDROID_NDK\u003dC:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\ndk\\\\27.1.12297006\" ^\n  \"-DCMAKE_TOOLCHAIN_FILE\u003dC:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\ndk\\\\27.1.12297006\\\\build\\\\cmake\\\\android.toolchain.cmake\" ^\n  \"-DCMAKE_MAKE_PROGRAM\u003dC:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\cmake\\\\3.22.1\\\\bin\\\\ninja.exe\" ^\n  \"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\build\\\\intermediates\\\\cxx\\\\RelWithDebInfo\\\\441ms15g\\\\obj\\\\arm64-v8a\" ^\n  \"-DCMAKE_RUNTIME_OUTPUT_DIRECTORY\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\build\\\\intermediates\\\\cxx\\\\RelWithDebInfo\\\\441ms15g\\\\obj\\\\arm64-v8a\" ^\n  \"-DCMAKE_BUILD_TYPE\u003dRelWithDebInfo\" ^\n  \"-DCMAKE_FIND_ROOT_PATH\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\.cxx\\\\RelWithDebInfo\\\\441ms15g\\\\prefab\\\\arm64-v8a\\\\prefab\" ^\n  \"-BC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\.cxx\\\\RelWithDebInfo\\\\441ms15g\\\\arm64-v8a\" ^\n  -GNinja ^\n  \"-DCMAKE_OBJECT_PATH_MAX\u003d1024\" ^\n  \"-DPROJECT_BUILD_DIR\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\build\" ^\n  \"-DPROJECT_ROOT_DIR\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\" ^\n  \"-DREACT_ANDROID_DIR\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\node_modules\\\\react-native\\\\ReactAndroid\" ^\n  \"-DANDROID_STL\u003dc++_shared\" ^\n  \"-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES\u003dON\"\n",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "@echo off\n\"C:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\cmake\\\\3.22.1\\\\bin\\\\cmake.exe\" ^\n  \"-HC:\\\\PreceDigital\\\\Prece-Digital\\\\node_modules\\\\react-native\\\\ReactAndroid\\\\cmake-utils\\\\default-app-setup\" ^\n  \"-DCMAKE_SYSTEM_NAME\u003dAndroid\" ^\n  \"-DCMAKE_EXPORT_COMPILE_COMMANDS\u003dON\" ^\n  \"-DCMAKE_SYSTEM_VERSION\u003d24\" ^\n  \"-DANDROID_PLATFORM\u003dandroid-24\" ^\n  \"-DANDROID_ABI\u003darm64-v8a\" ^\n  \"-DCMAKE_ANDROID_ARCH_ABI\u003darm64-v8a\" ^\n  \"-DANDROID_NDK\u003dC:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\ndk\\\\27.1.12297006\" ^\n  \"-DCMAKE_ANDROID_NDK\u003dC:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\ndk\\\\27.1.12297006\" ^\n  \"-DCMAKE_TOOLCHAIN_FILE\u003dC:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\ndk\\\\27.1.12297006\\\\build\\\\cmake\\\\android.toolchain.cmake\" ^\n  \"-DCMAKE_MAKE_PROGRAM\u003dC:\\\\Users\\\\maite\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\cmake\\\\3.22.1\\\\bin\\\\ninja.exe\" ^\n  \"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\build\\\\intermediates\\\\cxx\\\\RelWithDebInfo\\\\441ms15g\\\\obj\\\\arm64-v8a\" ^\n  \"-DCMAKE_RUNTIME_OUTPUT_DIRECTORY\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\build\\\\intermediates\\\\cxx\\\\RelWithDebInfo\\\\441ms15g\\\\obj\\\\arm64-v8a\" ^\n  \"-DCMAKE_BUILD_TYPE\u003dRelWithDebInfo\" ^\n  \"-DCMAKE_FIND_ROOT_PATH\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\.cxx\\\\RelWithDebInfo\\\\441ms15g\\\\prefab\\\\arm64-v8a\\\\prefab\" ^\n  \"-BC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\.cxx\\\\RelWithDebInfo\\\\441ms15g\\\\arm64-v8a\" ^\n  -GNinja ^\n  \"-DCMAKE_OBJECT_PATH_MAX\u003d1024\" ^\n  \"-DPROJECT_BUILD_DIR\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\\\\app\\\\build\" ^\n  \"-DPROJECT_ROOT_DIR\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\Frontend\\\\mobile\\\\android\" ^\n  \"-DREACT_ANDROID_DIR\u003dC:\\\\PreceDigital\\\\Prece-Digital\\\\node_modules\\\\react-native\\\\ReactAndroid\" ^\n  \"-DANDROID_STL\u003dc++_shared\" ^\n  \"-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES\u003dON\"\n",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "Received process result: 0",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "Exiting generation of C:\\PreceDigital\\Prece-Digital\\Frontend\\mobile\\android\\app\\.cxx\\RelWithDebInfo\\441ms15g\\arm64-v8a\\compile_commands.json.bin normally",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "done executing cmake",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+},
+{
+  "message": "JSON generation completed without problems",
+  "file": "C:\\PreceDigital\\Prece-Digital\\node_modules\\react-native\\ReactAndroid\\cmake-utils\\default-app-setup\\CMakeLists.txt",
+  "tag": "release|arm64-v8a"
+}
+]
