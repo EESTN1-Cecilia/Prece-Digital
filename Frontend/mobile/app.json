@@ -2,7 +2,7 @@
   "expo": {
     "name": "Prece Digital",
     "slug": "prece-digital-alumno",
-    "version": "0.3.3",
+    "version": "0.3.4",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [
