@@ -1,4 +1,5 @@
 import aulaService from "./aula.service.mjs";
+import driveService from "./drive.service.mjs";
 
 /* Controlador HTTP de Aula Prece (piloto). Autenticacion: verifyToken; acceso:
    requiereAulaPiloto (solo las cuentas de AULA_PILOTO_EMAILS). */
@@ -31,3 +32,8 @@ export const guardarNota = ({ user, params, body }) => aulaService.guardarNota(u
 export const subirArchivo = ({ user, params, body }) => aulaService.subirArchivo(user, params.aulaId, body);
 export const descargarArchivo = ({ user, params }) => aulaService.descargarArchivo(user, params.aulaId, params.archivoId);
 export const borrarArchivo = ({ user, params }) => aulaService.borrarArchivo(user, params.aulaId, params.archivoId);
+
+export const driveEstado = ({ user }) => driveService.estado(user);
+export const driveConectar = ({ user }) => driveService.urlConexion(user);
+export const driveCallback = ({ url }) => driveService.callback(url.searchParams);
+export const driveDesconectar = ({ user }) => driveService.desconectar(user);

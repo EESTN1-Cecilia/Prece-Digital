@@ -112,8 +112,21 @@ export const TABLAS = {
     indices: ["CREATE UNIQUE INDEX ux_aula_notas_actividad ON dbo.aula_notas (actividad_tipo, actividad_id, alumno_id) WHERE activo = 1"]
   }
 ,
-  /* Adjuntos del muro y de los trabajos: el archivo se guarda en la base (VARBINARY),
-     no en carpetas del servidor. Se sube primero y se vincula al publicar. */
+  /* Cuenta de Google Drive que cada docente autoriza (scope drive.file). El token de
+     renovacion se guarda CIFRADO (AES-256-GCM con DRIVE_TOKEN_KEY), nunca en claro. */
+  cuentasDrive: {
+    tabla: "aula_drive_cuentas",
+    columnas: {
+      docente_email: "NVARCHAR(254) NOT NULL",
+      google_email: "NVARCHAR(254) NOT NULL",
+      refresh_token: "NVARCHAR(MAX) NOT NULL",
+      carpeta_id: "NVARCHAR(100) NULL"
+    },
+    indices: ["CREATE UNIQUE INDEX ux_aula_drive_docente ON dbo.aula_drive_cuentas (docente_email) WHERE activo = 1"]
+  },
+  /* Adjuntos del muro y de los trabajos. Los nuevos viven en el Drive del docente (solo se
+     guarda nombre, tamano y enlace); los viejos, subidos antes, siguen en la base (VARBINARY).
+     Se sube primero y se vincula al publicar. */
   archivos: {
     tabla: "aula_archivos",
     padre: { columna: "aula_id", tabla: "aula_aulas" },
@@ -122,7 +135,9 @@ export const TABLAS = {
       nombre: "NVARCHAR(200) NOT NULL",
       tipo: "NVARCHAR(150) NOT NULL",
       tamano: "INT NOT NULL",
-      contenido: "VARBINARY(MAX) NOT NULL",
+      contenido: "VARBINARY(MAX) NULL",
+      drive_id: "NVARCHAR(100) NULL",
+      enlace_drive: "NVARCHAR(500) NULL",
       autor_email: "NVARCHAR(254) NOT NULL",
       publicacion_id: "INT NULL",
       trabajo_id: "INT NULL"
@@ -132,13 +147,17 @@ export const TABLAS = {
 };
 
 /* Orden de creacion: primero las tablas padre. */
-export const ORDEN = ["aulas", "publicaciones", "opcionesPublicacion", "trabajos", "evaluaciones", "preguntas", "opciones", "notas", "archivos"];
+export const ORDEN = ["aulas", "publicaciones", "opcionesPublicacion", "trabajos", "evaluaciones", "preguntas", "opciones", "notas", "cuentasDrive", "archivos"];
 
 /* Cambios sobre tablas que ya existen en produccion (se aplican al arrancar y son
    idempotentes): el texto con formato del muro y las consignas pasan a NVARCHAR(MAX). */
 export const ALTERACIONES = [
   "IF COL_LENGTH(N'dbo.aula_publicaciones', N'texto') <> -1 ALTER TABLE dbo.aula_publicaciones ALTER COLUMN texto NVARCHAR(MAX) NOT NULL;",
-  "IF COL_LENGTH(N'dbo.aula_trabajos', N'consigna') <> -1 ALTER TABLE dbo.aula_trabajos ALTER COLUMN consigna NVARCHAR(MAX) NOT NULL;"
+  "IF COL_LENGTH(N'dbo.aula_trabajos', N'consigna') <> -1 ALTER TABLE dbo.aula_trabajos ALTER COLUMN consigna NVARCHAR(MAX) NOT NULL;",
+  /* Adjuntos en Drive: el contenido pasa a ser opcional y se suman el id y el enlace del archivo. */
+  "IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.aula_archivos') AND name = N'contenido' AND is_nullable = 0) ALTER TABLE dbo.aula_archivos ALTER COLUMN contenido VARBINARY(MAX) NULL;",
+  "IF COL_LENGTH(N'dbo.aula_archivos', N'drive_id') IS NULL ALTER TABLE dbo.aula_archivos ADD drive_id NVARCHAR(100) NULL;",
+  "IF COL_LENGTH(N'dbo.aula_archivos', N'enlace_drive') IS NULL ALTER TABLE dbo.aula_archivos ADD enlace_drive NVARCHAR(500) NULL;"
 ];
 
 /* camelCase <-> snake_case para pasar entre la API y las columnas. */

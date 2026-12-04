@@ -2,7 +2,7 @@
 
 <!-- Archivo generado por `npm run docs:endpoints` desde routes/index.mjs. No editar a mano. -->
 
-Total: 509 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
+Total: 513 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
 
 ## health
 
@@ -732,6 +732,10 @@ Total: 509 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo
 | DELETE | `/api/v1/aula/aulas/:aulaId/evaluaciones/:evaluacionId` | sesion valida |
 | GET | `/api/v1/aula/aulas/:aulaId/calificaciones` | sesion valida |
 | PUT | `/api/v1/aula/aulas/:aulaId/calificaciones` | sesion valida |
+| GET | `/api/v1/aula/drive/estado` | sesion valida |
+| GET | `/api/v1/aula/drive/conectar` | sesion valida |
+| GET | `/api/v1/aula/drive/callback` | publica |
+| DELETE | `/api/v1/aula/drive` | sesion valida |
 | POST | `/api/v1/aula/aulas/:aulaId/archivos` | sesion valida |
 | GET | `/api/v1/aula/aulas/:aulaId/archivos/:archivoId` | sesion valida |
 | DELETE | `/api/v1/aula/aulas/:aulaId/archivos/:archivoId` | sesion valida |

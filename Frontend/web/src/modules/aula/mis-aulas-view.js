@@ -5,6 +5,7 @@ import { LoadingState, ErrorState } from "../../components/common/state-handlers
 import { AulaService } from "./aula-service.js";
 import { codigoMateria, fechaCorta } from "./aula-datos.js";
 import { Aviso, Boton, Campo, Chip, Icono, Panel, mensajeDeError } from "./aula-componentes.js";
+import { TarjetaDrive } from "./aula-drive.js";
 
 /* Aula Prece (piloto) · Mis aulas: una por cada catedra que asigno Direccion,
    mas las aulas de prueba que crea el docente para conocer la herramienta. */
@@ -183,6 +184,7 @@ export default function MisAulasView() {
       proximos.length
         ? proximos.map((a) => h("a", { key: a.id, className: "ap-agenda__item", href: `#/aula/${encodeURIComponent(a.id)}/trabajos` }, h("div", { className: "ap-agenda__hora" }, h("b", null, fechaCorta(a.proximo.venceEn, { conHora: false })), h("span", null, a.curso)), h("div", null, h("b", null, a.proximo.titulo), h("span", null, a.materia))))
         : h("p", { className: "ap-mut" }, "No hay trabajos con fecha de entrega."),
+      h(TarjetaDrive),
       h("p", { className: "ap-nota" }, "Estás usando Aula Prece en prueba. Las notas del aula no pasan a la planilla oficial.")
     ),
     creando ? h(PanelAulaDePrueba, { cursos, onCerrar: () => setCreando(false), onCreada: (aula) => { setCreando(false); window.location.hash = `#/aula/${encodeURIComponent(aula.id)}`; } }) : null

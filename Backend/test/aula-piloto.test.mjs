@@ -11,6 +11,28 @@ const { seedAuthData } = await import("../database/seeds/auth.seed.mjs");
 const { default: repositorio } = await import("../modules/aula/repositorio.mjs");
 const { default: studentRepository } = await import("../modules/students/students.repository.mjs");
 
+/* Drive simulado: el docente ya conecto su cuenta y Google responde lo justo para subir y compartir. */
+process.env.GOOGLE_CLIENT_ID = "cliente-prueba.apps.googleusercontent.com";
+process.env.GOOGLE_CLIENT_SECRET = "secreto-prueba";
+process.env.GOOGLE_REDIRECT_URI = "http://localhost/api/v1/aula/drive/callback";
+process.env.DRIVE_TOKEN_KEY = "ab".repeat(32);
+const { cifrar } = await import("../modules/aula/drive.service.mjs");
+const fetchReal = globalThis.fetch;
+const subidasADrive = [];
+function driveSimulado(url, opciones = {}) {
+  const direccion = String(url);
+  if (!/googleapis\.com/.test(direccion)) return fetchReal(url, opciones);
+  const responder = (cuerpo, estado = 200) => Promise.resolve(new Response(JSON.stringify(cuerpo), { status: estado }));
+  if (direccion.includes("/token")) return responder({ access_token: "acceso-prueba" });
+  if (direccion.includes("/upload/drive/v3/files")) {
+    subidasADrive.push(Buffer.from(opciones.body).toString("utf8"));
+    return responder({ id: `drive-${subidasADrive.length}`, webViewLink: `https://drive.google.com/file/d/drive-${subidasADrive.length}/view` });
+  }
+  if (direccion.endsWith("/permissions")) return responder({ id: "permiso" });
+  if (direccion.includes("/drive/v3/files") && opciones.method === "POST") return responder({ id: "carpeta-1" });
+  return responder({ ok: true });
+}
+
 const PUERTO = 4041;
 const base = `http://127.0.0.1:${PUERTO}`;
 let servidor;
@@ -35,6 +57,7 @@ before(async () => {
   for (const [i, apellido] of ["ACOSTA", "BUSTOS", "CACERES"].entries()) {
     studentRepository.create({ nombre: `Alumno${i}`, apellido, dni: `4600000${i}`, curso: 4, division: "3", turno: "mañana", isActive: true });
   }
+  globalThis.fetch = driveSimulado;
   servidor = createApp(apiRoutes);
   await new Promise((listo) => servidor.listen(PUERTO, listo));
   /* En la prueba, la cuenta del piloto es la del director de los datos de ejemplo. */
@@ -45,6 +68,7 @@ before(async () => {
 });
 
 after(async () => {
+  globalThis.fetch = fetchReal;
   await new Promise((listo) => servidor.close(listo));
 });
 
@@ -115,9 +139,19 @@ test("aula de prueba con muro, trabajos, evaluación y calificaciones", async ()
 test("muro y trabajos con formato, enlace y archivos adjuntos (5 MB)", async () => {
   const aula = (await pedir("POST", "/api/v1/aula/aulas", docente, { anio: 4, division: "3", materia: "Física" })).cuerpo.data;
   const pdf = `data:application/pdf;base64,${Buffer.from("%PDF-1.4 guia de prueba").toString("base64")}`;
+  /* Sin Drive conectado no se puede adjuntar. */
+  const sinDrive = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "Guía 1.pdf", dataUrl: pdf });
+  assert.equal(sinDrive.status, 409);
+  assert.match(sinDrive.cuerpo.error.message, /Conectá tu Google Drive/);
+  assert.deepEqual((await pedir("GET", "/api/v1/aula/drive/estado", docente)).cuerpo.data, { configurado: true, conectado: false, googleEmail: null });
+  await repositorio.crear("cuentasDrive", { docenteEmail: "director@prece.local", googleEmail: "director@prece.local", refreshToken: cifrar("renovacion-prueba", Buffer.from(process.env.DRIVE_TOKEN_KEY, "hex")), carpetaId: null });
+  assert.deepEqual((await pedir("GET", "/api/v1/aula/drive/estado", docente)).cuerpo.data, { configurado: true, conectado: true, googleEmail: "director@prece.local" });
+
   const subido = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "Guía 1.pdf", tipo: "application/pdf", dataUrl: pdf });
   assert.equal(subido.status, 201, JSON.stringify(subido.cuerpo));
-  assert.deepEqual(subido.cuerpo.data, { id: subido.cuerpo.data.id, nombre: "Guía 1.pdf", tipo: "application/pdf", tamano: 23 });
+  assert.deepEqual(subido.cuerpo.data, { id: subido.cuerpo.data.id, nombre: "Guía 1.pdf", tipo: "application/pdf", tamano: 23, enlace: "https://drive.google.com/file/d/drive-1/view" });
+  assert.match(subidasADrive[0], /"name":"Guía 1.pdf"/, "el archivo viaja al Drive del docente");
+  assert.match(subidasADrive[0], /%PDF-1\.4 guia de prueba/);
 
   /* El contenido tiene que corresponder a la extension y no pasar de 5 MB. */
   const falso = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "virus.pdf", dataUrl: `data:application/pdf;base64,${Buffer.from("MZ ejecutable").toString("base64")}` });
@@ -143,11 +177,12 @@ test("muro y trabajos con formato, enlace y archivos adjuntos (5 MB)", async () 
   assert.equal(muro[0].enlace, "https://drive.google.com/guia");
   assert.deepEqual(muro[0].archivos.map((a) => a.nombre), ["Guía 1.pdf"]);
 
-  /* Un adjunto ya publicado no se reutiliza ni se borra suelto; se descarga como dataUrl. */
+  /* Un adjunto ya publicado no se reutiliza ni se borra suelto; se abre con su enlace de Drive. */
   assert.equal((await pedir("POST", `/api/v1/aula/aulas/${aula.id}/muro`, docente, { texto: "otra", archivoIds: [subido.cuerpo.data.id] })).status, 422);
   assert.equal((await pedir("DELETE", `/api/v1/aula/aulas/${aula.id}/archivos/${subido.cuerpo.data.id}`, docente)).status, 409);
   const descarga = await pedir("GET", `/api/v1/aula/aulas/${aula.id}/archivos/${subido.cuerpo.data.id}`, docente);
-  assert.equal(descarga.cuerpo.data.dataUrl, pdf);
+  assert.equal(descarga.cuerpo.data.enlace, "https://drive.google.com/file/d/drive-1/view");
+  assert.equal(descarga.cuerpo.data.dataUrl, undefined, "en Prece no queda el contenido: solo el enlace");
   assert.equal((await pedir("POST", `/api/v1/aula/aulas/${aula.id}/muro`, docente, { texto: "<p><br></p>" })).status, 422, "un texto vacío con formato no se publica");
 
   /* Trabajo con consigna con formato y adjunto. */
