@@ -213,7 +213,7 @@ function TarjetaCompacta({ publicacion, puedeSubir, puedeBajar, onMover, onAbrir
       h("span", { className: "ap-mini__cuerpo" }, publicacion.titulo ? h("h3", null, publicacion.titulo) : null, h("span", { className: "ap-mini__texto" }, previa || "Sin texto"))
     ),
     h(
-      "footer",
+      "div",
       { className: "ap-mini__pie" },
       h("small", { className: "ap-mut" }, fechaCorta(publicacion.creadoEn) ?? "", publicacion.editadoEn ? " · Editado" : ""),
       h("span", { className: "ap-fila" }, boton("Subir en el muro", "arriba", () => onMover(-1), !puedeSubir), boton("Bajar en el muro", "abajo", () => onMover(1), !puedeBajar))
