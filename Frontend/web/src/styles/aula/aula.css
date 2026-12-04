@@ -434,3 +434,75 @@ label.ap-opcion { grid-template-columns: auto auto; padding: 8px 12px; }
 .ap-drive__soltar:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; border-radius: 6px; }
 @media (max-width: 1100px) { .ap-pagina--inicio.ap-drive { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .ap-drive__permisos { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- actividad con detalle y correccion en la misma tarjeta ---------- */
+.ap-trabajo__meta { margin: 3px 0 0; font-size: 12.5px; }
+.ap-estado { margin-left: 8px; font-weight: 700; }
+.ap-estado--abierto { color: var(--ap-ok); }
+.ap-estado--cerrado { color: var(--ap-gris); }
+.ap-datos { display: flex; flex-wrap: wrap; gap: 8px; }
+.ap-dato { min-width: 92px; padding: 8px 14px; border: 1px solid var(--ap-linea); border-radius: 12px; background: #fafbfe; text-align: center; }
+.ap-dato b { display: block; font-size: 19px; line-height: 1.2; color: var(--ap-texto); }
+.ap-dato span { font-size: 11.5px; color: var(--ap-gris); }
+.ap-dato--indigo b { color: var(--ap-indigo); }
+.ap-dato--alerta b { color: var(--ap-al); }
+.ap-dato--aviso b { color: var(--ap-av); }
+.ap-progreso__cab b { color: var(--ap-navy); }
+.ap-progreso__plazo { font-weight: 700; color: var(--ap-gris); }
+.ap-progreso__plazo--alerta { color: var(--ap-al); }
+.ap-barra--doble { position: relative; height: 12px; }
+.ap-barra--doble i { position: absolute; inset: 0 auto 0 0; height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+.ap-barra--doble .ap-barra__entregas { background: var(--ap-celeste); }
+.ap-barra--doble .ap-barra__notas { background: var(--ap-indigo); }
+.ap-leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ap-gris); font-size: 12px; }
+.ap-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.ap-leyenda__punto { width: 9px; height: 9px; border-radius: 3px; background: #d0d5dd; display: inline-block; }
+.ap-leyenda__punto--entrega { background: var(--ap-celeste); }
+.ap-leyenda__punto--nota { background: var(--ap-indigo); }
+.ap-trabajo--corrigiendo { border-color: var(--ap-indigo); }
+
+.ap-corr { margin: 4px -4px 0; padding: 16px 18px; border-top: 2px solid var(--ap-indigo); background: #f7f8fd; border-radius: 0 0 14px 14px; display: grid; gap: 12px; }
+.ap-corr h4 { margin: 0; font-size: 15px; color: var(--ap-texto); }
+.ap-corr p { margin: 0; }
+.ap-corr__cab { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.ap-corr__resumen { font-size: 12.5px; font-weight: 700; color: var(--ap-indigo); }
+.ap-corr__pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ap-corr .ap-tabla-envoltura { background: #fff; }
+.ap-filtros--chicos { margin: 0; }
+.ap-eval__corr { grid-column: 1 / -1; }
+
+.ap-devo { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 190px; padding: 8px 12px; font: inherit; font-size: 13px; text-align: left; color: var(--ap-gris2); background: #fff; border: 1px solid #cfd4e0; border-radius: 10px; cursor: pointer; }
+.ap-devo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.ap-devo i { flex: none; font-style: normal; font-weight: 800; font-size: 12px; color: var(--ap-indigo); }
+.ap-devo--con { color: var(--ap-texto); background: #f7f8fc; }
+.ap-devo:hover { border-color: var(--ap-indigo); }
+.ap-devo:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; }
+.ap-fila-abierta > th, .ap-fila-abierta > td { background: #f4f6fd; }
+.ap-fila-editor > td { padding: 0 10px 12px; background: #f4f6fd; border-bottom: 2px solid var(--ap-indigo); }
+.ap-devo-editor { display: grid; gap: 8px; }
+.ap-devo-editor__pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* ---------- tarjeta lateral: hoy, calendario y Drive ---------- */
+.ap-hoy { margin-top: 18px; padding-top: 4px; border-top: 1px solid var(--ap-linea2); display: grid; gap: 10px; }
+.ap-hoy .ap-tit-sec { margin: 12px 0 0; }
+.ap-hoy__dia { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #dfe3f5; border-radius: 16px; background: #f4f6fd; }
+.ap-hoy__hoja { flex: none; width: 56px; overflow: hidden; text-align: center; background: #fff; border: 1px solid #cfd4e0; border-radius: 12px; }
+.ap-hoy__hoja i { display: block; padding: 3px 0; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; color: #fff; background: var(--ap-indigo); }
+.ap-hoy__hoja b { display: block; padding: 2px 0 4px; font-size: 26px; line-height: 1.1; color: var(--ap-texto); }
+.ap-hoy__dia strong { display: block; font-size: 15px; color: var(--ap-texto); }
+.ap-hoy__dia span { font-size: 12px; color: var(--ap-gris); }
+.ap-hoy__evento { padding: 9px 12px; border-left: 4px solid var(--ap-indigo); border-radius: 10px; background: var(--ap-indigo-s); font-size: 13px; color: var(--ap-texto); }
+.ap-hoy__evento small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ap-indigo); }
+.ap-hoy__evento span { display: block; font-size: 12px; color: var(--ap-gris); }
+.ap-hoy__evento--entrega { border-color: #c2410c; background: #fff7ed; }
+.ap-hoy__evento--entrega small { color: #c2410c; }
+.ap-hoy__evento--feriado { border-color: var(--ap-al); background: var(--ap-al-s); }
+.ap-hoy__evento--feriado small { color: var(--ap-al); }
+.ap-hoy__enlace { font-size: 12.5px; font-weight: 700; color: var(--ap-indigo); text-decoration: none; }
+.ap-hoy__enlace:hover { text-decoration: underline; }
+.ap-drive__aviso { display: grid; gap: 10px; margin-top: 10px; padding: 12px 14px; border: 1px solid #fed7aa; border-radius: 12px; background: #fff7ed; font-size: 13px; color: #7c2d12; line-height: 1.45; }
+.ap-drive__aviso p { margin: 0; }
+.ap-drive__aviso ul { margin: 0; padding-left: 18px; color: #344054; }
+.ap-btn--peligro { background: var(--ap-al); border-color: var(--ap-al); color: #fff; }
+.ap-drive__aviso-lista { margin: 10px 0 0; padding-left: 18px; color: #344054; font-size: 13px; line-height: 1.5; }
+.ap-drive__acciones-dialogo { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

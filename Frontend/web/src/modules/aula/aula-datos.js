@@ -1,3 +1,4 @@
+import { diasEntre, estadoTemporal, hoyEnBuenosAires } from "../calendario/calendario-datos.js";
 /* Aula Prece: funciones puras de presentacion (sin React), probadas en aula-datos.test.mjs. */
 
 export const SECCIONES = [
@@ -183,4 +184,43 @@ export function resultadoEnUrl(ubicacion = window.location, historial = window.h
   const resto = params.toString();
   historial?.replaceState?.(null, "", `${ubicacion.pathname}${resto ? `?${resto}` : ""}${ubicacion.hash}`);
   return resultado === "ok" ? { ok: true } : { ok: false, motivo };
+}
+
+/* Texto sin formato de un HTML guardado (vistas previas y tooltips de la devolucion). */
+export function textoPlano(html) {
+  return String(html ?? "")
+    .replace(/<\/(p|div|li|h3|h4|blockquote)>/gi, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/* Dias que faltan para una fecha (ISO), contados en dia calendario de Argentina. Negativo = ya paso. */
+export function diasParaFecha(iso, ahora = new Date()) {
+  if (!iso || Number.isNaN(new Date(iso).getTime())) return null;
+  return diasEntre(hoyEnBuenosAires(ahora), hoyEnBuenosAires(new Date(iso)));
+}
+
+export function textoPlazo(dias) {
+  if (dias === null || dias === undefined) return "";
+  if (dias < 0) return dias === -1 ? "venció ayer" : `venció hace ${-dias} días`;
+  if (dias === 0) return "vence hoy";
+  return dias === 1 ? "falta 1 día" : `faltan ${dias} días`;
+}
+
+/* Porcentaje entero de una parte sobre el total (0 si no hay total). */
+export const porcentaje = (parte, total) => (total ? Math.round((parte / total) * 100) : 0);
+
+/* Bloque «Hoy» de Mis aulas: eventos del calendario que estan vigentes hoy, el proximo
+   y las entregas de hoy. `eventos` son fechas verificadas del calendario escolar. */
+export function armarHoy({ eventos = [], hoy, entregasHoy = [] }) {
+  const orden = [...eventos].sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio));
+  const vigentes = orden.filter((e) => ["hoy", "en_curso"].includes(estadoTemporal(e, hoy)));
+  const proximo = orden.find((e) => estadoTemporal(e, hoy) === "proximo") ?? null;
+  return { vigentes, proximo, entregasHoy, importantes: vigentes.length + entregasHoy.length, esFeriado: vigentes.some((e) => e.categoria === "feriado") };
 }

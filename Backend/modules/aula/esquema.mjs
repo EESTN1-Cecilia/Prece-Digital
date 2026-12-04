@@ -107,7 +107,7 @@ export const TABLAS = {
       actividad_id: "INT NOT NULL",
       estado: "NVARCHAR(14) NOT NULL",
       nota: "DECIMAL(4,2) NULL",
-      devolucion: "NVARCHAR(2000) NULL"
+      devolucion: "NVARCHAR(MAX) NULL"
     },
     indices: ["CREATE UNIQUE INDEX ux_aula_notas_actividad ON dbo.aula_notas (actividad_tipo, actividad_id, alumno_id) WHERE activo = 1"]
   }
@@ -154,6 +154,8 @@ export const ORDEN = ["aulas", "publicaciones", "opcionesPublicacion", "trabajos
 export const ALTERACIONES = [
   "IF COL_LENGTH(N'dbo.aula_publicaciones', N'texto') <> -1 ALTER TABLE dbo.aula_publicaciones ALTER COLUMN texto NVARCHAR(MAX) NOT NULL;",
   "IF COL_LENGTH(N'dbo.aula_trabajos', N'consigna') <> -1 ALTER TABLE dbo.aula_trabajos ALTER COLUMN consigna NVARCHAR(MAX) NOT NULL;",
+  /* La devolucion de una nota admite formato (mini editor): pasa a NVARCHAR(MAX). */
+  "IF COL_LENGTH(N'dbo.aula_notas', N'devolucion') <> -1 ALTER TABLE dbo.aula_notas ALTER COLUMN devolucion NVARCHAR(MAX) NULL;",
   /* Adjuntos en Drive: el contenido pasa a ser opcional y se suman el id y el enlace del archivo. */
   "IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.aula_archivos') AND name = N'contenido' AND is_nullable = 0) ALTER TABLE dbo.aula_archivos ALTER COLUMN contenido VARBINARY(MAX) NULL;",
   "IF COL_LENGTH(N'dbo.aula_archivos', N'drive_id') IS NULL ALTER TABLE dbo.aula_archivos ADD drive_id NVARCHAR(100) NULL;",

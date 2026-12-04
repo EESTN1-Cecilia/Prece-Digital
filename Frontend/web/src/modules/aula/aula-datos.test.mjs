@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resultadoEnUrl, textoDeMotivo, claseArchivo, medidasReducidas, problemaDeArchivo, tamanoLegible, codigoMateria, fechaCorta, formatoNota, iniciales, localAIso, nombreAlumno, problemaDePregunta, promedioColumna, seccionValida, tonoNota, valoracionDe } from "./aula-datos.js";
+import { armarHoy, diasParaFecha, porcentaje, textoPlano, textoPlazo, resultadoEnUrl, textoDeMotivo, claseArchivo, medidasReducidas, problemaDeArchivo, tamanoLegible, codigoMateria, fechaCorta, formatoNota, iniciales, localAIso, nombreAlumno, problemaDePregunta, promedioColumna, seccionValida, tonoNota, valoracionDe } from "./aula-datos.js";
 
 test("códigos, iniciales y nombres", () => {
   assert.equal(codigoMateria("Matemática"), "MAT");
@@ -61,4 +61,44 @@ test("el resultado de conectar Drive se lee de la URL y se limpia", () => {
   assert.equal(resultadoEnUrl({ search: "", pathname: "/", hash: "#/aula" }, historial), null);
   assert.match(textoDeMotivo("otra_cuenta"), /cuenta de Google distinta/);
   assert.match(textoDeMotivo("inventado"), /no pudo completar/);
+});
+
+test("textoPlano quita el formato de la devolución", () => {
+  assert.equal(textoPlano("<p><b>Muy bien</b> &amp; seguí así</p><ul><li>uno</li><li>dos</li></ul>"), "Muy bien & seguí así uno dos");
+  assert.equal(textoPlano(null), "");
+});
+
+test("plazos de entrega en día calendario de Argentina", () => {
+  const ahora = new Date("2026-12-04T12:00:00-03:00");
+  assert.equal(diasParaFecha("2026-12-04T09:30:00-03:00", ahora), 0);
+  assert.equal(diasParaFecha("2026-12-05T23:59:00-03:00", ahora), 1);
+  assert.equal(diasParaFecha("2026-12-01T10:00:00-03:00", ahora), -3);
+  assert.equal(diasParaFecha(null, ahora), null);
+  assert.equal(textoPlazo(0), "vence hoy");
+  assert.equal(textoPlazo(1), "falta 1 día");
+  assert.equal(textoPlazo(7), "faltan 7 días");
+  assert.equal(textoPlazo(-1), "venció ayer");
+  assert.equal(textoPlazo(-3), "venció hace 3 días");
+});
+
+test("porcentaje de entregas", () => {
+  assert.equal(porcentaje(3, 33), 9);
+  assert.equal(porcentaje(0, 0), 0);
+  assert.equal(porcentaje(33, 33), 100);
+});
+
+test("bloque Hoy: vigentes, próxima fecha y entregas", () => {
+  const eventos = [
+    { id: 1, titulo: "Fin de clases", categoria: "inicio_fin_clases", fechaInicio: "2026-12-11", fechaFin: null },
+    { id: 2, titulo: "Feriado", categoria: "feriado", fechaInicio: "2026-12-04", fechaFin: null },
+    { id: 3, titulo: "Receso", categoria: "receso", fechaInicio: "2026-12-20", fechaFin: "2026-12-31" }
+  ];
+  const r = armarHoy({ eventos, hoy: "2026-12-04", entregasHoy: [{ titulo: "TP" }] });
+  assert.deepEqual(r.vigentes.map((e) => e.id), [2]);
+  assert.equal(r.proximo.id, 1);
+  assert.equal(r.importantes, 2);
+  assert.equal(r.esFeriado, true);
+  const sin = armarHoy({ eventos: [], hoy: "2026-12-04" });
+  assert.equal(sin.proximo, null);
+  assert.equal(sin.importantes, 0);
 });

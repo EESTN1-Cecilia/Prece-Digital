@@ -120,6 +120,14 @@ test("aula de prueba con muro, trabajos, evaluación y calificaciones", async ()
   assert.equal((await pedir("PUT", `/api/v1/aula/aulas/${id}/calificaciones`, docente, { alumnoId, actividadTipo: "trabajo", actividadId: trabajo.cuerpo.data.id, nota: 8, devolucion: "Muy bien" })).status, 200);
   assert.equal((await pedir("PUT", `/api/v1/aula/aulas/${id}/calificaciones`, docente, { alumnoId, actividadTipo: "evaluacion", actividadId: evaluacion.cuerpo.data.id, nota: 6 })).status, 200);
   assert.equal((await pedir("PUT", `/api/v1/aula/aulas/${id}/calificaciones`, docente, { alumnoId, actividadTipo: "evaluacion", actividadId: evaluacion.cuerpo.data.id, nota: 11 })).status, 422);
+  /* La devolución admite formato, pero se limpia (sin scripts) y tiene tope de 2.000 caracteres. */
+  const rutaNotas = `/api/v1/aula/aulas/${id}/calificaciones`;
+  const base = { alumnoId, actividadTipo: "trabajo", actividadId: trabajo.cuerpo.data.id, nota: 8 };
+  assert.equal((await pedir("PUT", rutaNotas, docente, { ...base, devolucion: "<p><b>Muy bien</b><script>alert(1)</script></p>" })).status, 200);
+  assert.equal((await pedir("PUT", rutaNotas, docente, { ...base, devolucion: "a".repeat(2001) })).status, 422);
+  const conFormato = (await pedir("GET", rutaNotas, docente)).cuerpo.data.filas.find((f) => f.alumno.id === alumnoId).notas[`trabajo-${trabajo.cuerpo.data.id}`];
+  assert.match(conFormato.devolucion, /<(b|strong)>Muy bien<\/(b|strong)>/);
+  assert.doesNotMatch(conFormato.devolucion, /<script/i);
   const matriz = (await pedir("GET", `/api/v1/aula/aulas/${id}/calificaciones`, docente)).cuerpo.data;
   const fila = matriz.filas.find((f) => f.alumno.id === alumnoId);
   assert.equal(fila.promedio, 6.6);

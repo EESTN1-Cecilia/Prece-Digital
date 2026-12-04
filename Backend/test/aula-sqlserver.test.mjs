@@ -44,6 +44,14 @@ test("crea las tablas una sola vez, con sus claves foráneas, e inserta con par�
   assert.equal(consultas.filter((c) => /CREATE TABLE/.test(c.texto)).length, 10, "no vuelve a crear tablas");
 });
 
+test("un adjunto en Drive se guarda sin contenido: el NULL no viaja como parametro", async () => {
+  await repositorio.crear("archivos", { aulaId: 3, nombre: "Guía.pdf", tipo: "application/pdf", tamano: 23, contenido: null, driveId: "d1", enlaceDrive: "https://drive.google.com/file/d/d1/view", autorEmail: "pgareis@abc.gob.ar" });
+  const insert = consultas.at(-1);
+  assert.doesNotMatch(insert.texto, /contenido/, "sin la columna binaria, SQL Server la deja en NULL");
+  assert.ok(Object.values(insert.parametros).every((valor) => valor !== null));
+  assert.match(insert.texto, /drive_id/);
+});
+
 test("los adjuntos se listan sin traer el contenido", async () => {
   await repositorio.listar("archivos", { aulaId: 3 }, { campos: ["nombre", "tipo", "tamano", "publicacionId"] });
   assert.match(consultas.at(-1).texto, /^SELECT id, nombre, tipo, tamano, publicacion_id FROM dbo\.aula_archivos WHERE activo = 1 AND aula_id = @f\d+ ORDER BY id$/);

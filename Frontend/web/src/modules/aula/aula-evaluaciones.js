@@ -4,7 +4,7 @@ import { LoadingState, ErrorState } from "../../components/common/state-handlers
 import { AulaService } from "./aula-service.js";
 import { CUENTA_PARA, TIPOS_PREGUNTA, fechaCorta, formatoNota, localAIso, problemaDePregunta } from "./aula-datos.js";
 import { Aviso, Boton, Campo, Chip, Icono, Panel, mensajeDeError } from "./aula-componentes.js";
-import { PanelCorreccion } from "./aula-correccion.js";
+import { SeccionCorreccion } from "./aula-correccion.js";
 
 const ESTADO = { programada: ["Programada", "gris"], abierta: ["Abierta", "ok"], cerrada: ["Cerrada", "indigo"] };
 const preguntaNueva = (tipo = "opcion") => ({ tipo, enunciado: "", puntos: "2", respuesta: true, opciones: [{ texto: "", correcta: true }, { texto: "", correcta: false }] });
@@ -151,8 +151,9 @@ function PanelPreguntas({ aula, evaluacion, onCerrar }) {
   );
 }
 
-function TarjetaEvaluacion({ evaluacion, aula, onVerPreguntas, onNotas, onCambio }) {
+function TarjetaEvaluacion({ evaluacion, aula, onVerPreguntas, onCambio }) {
   const [error, setError] = useState(null);
+  const [corrigiendo, setCorrigiendo] = useState(false);
   const [etiqueta, tono] = ESTADO[evaluacion.estado] ?? ESTADO.programada;
   const maximo = Math.max(1, ...evaluacion.distribucion);
   const siguiente = { programada: ["abierta", "Abrir"], abierta: ["cerrada", "Cerrar"], cerrada: ["abierta", "Reabrir"] }[evaluacion.estado];
@@ -190,7 +191,7 @@ function TarjetaEvaluacion({ evaluacion, aula, onVerPreguntas, onNotas, onCambio
         siguiente ? h(Boton, { chico: true, onClick: cambiar }, siguiente[1]) : null,
         evaluacion.preguntas ? h(Boton, { chico: true, onClick: () => onVerPreguntas(evaluacion) }, "Ver preguntas") : null,
         h("button", { type: "button", className: "ap-icono-btn ap-icono-btn--peligro", onClick: borrar, title: "Borrar evaluación", "aria-label": `Borrar ${evaluacion.titulo}` }, h(Icono, { nombre: "borrar" })),
-        h(Boton, { chico: true, tono: "primario", onClick: () => onNotas(evaluacion) }, "Cargar notas")
+        h(Boton, { chico: true, tono: "primario", onClick: () => setCorrigiendo((v) => !v), "aria-expanded": corrigiendo }, corrigiendo ? "Cargar notas ▴" : "Cargar notas ▾")
       ),
       h(Aviso, null, error)
     ),
@@ -203,7 +204,8 @@ function TarjetaEvaluacion({ evaluacion, aula, onVerPreguntas, onNotas, onCambio
         { className: "ap-histograma", role: "img", "aria-label": `Distribución de notas: ${evaluacion.distribucion.map((n, i) => `${n} con ${i + 1}`).join(", ")}` },
         evaluacion.distribucion.map((n, i) => h("div", { key: i, className: i >= 6 ? "is-tea" : "" }, h("i", { style: { height: `${(n / maximo) * 100}%` } }), h("span", null, i + 1)))
       )
-    )
+    ),
+    corrigiendo ? h("div", { className: "ap-eval__corr" }, h(SeccionCorreccion, { aula, actividad: { tipo: "evaluacion", id: evaluacion.id, titulo: evaluacion.titulo }, onCambio, onCerrar: () => setCorrigiendo(false) })) : null
   );
 }
 
@@ -212,7 +214,6 @@ export default function EvaluacionesAula({ aula, onCambio }) {
   const [error, setError] = useState(null);
   const [nueva, setNueva] = useState(false);
   const [viendo, setViendo] = useState(null);
-  const [notas, setNotas] = useState(null);
 
   const cargar = useCallback(async () => {
     setError(null);
@@ -237,10 +238,9 @@ export default function EvaluacionesAula({ aula, onCambio }) {
       h(Boton, { tono: "primario", icono: "mas", onClick: () => setNueva(true) }, "Nueva evaluación")
     ),
     error ? h(ErrorState, { mensaje: error, onRetry: cargar }) : !evaluaciones ? h(LoadingState, null) : evaluaciones.length
-      ? h("div", { className: "ap-lista" }, evaluaciones.map((e) => h(TarjetaEvaluacion, { key: e.id, evaluacion: e, aula, onVerPreguntas: setViendo, onNotas: setNotas, onCambio: () => { cargar(); onCambio?.(); } })))
+      ? h("div", { className: "ap-lista" }, evaluaciones.map((e) => h(TarjetaEvaluacion, { key: e.id, evaluacion: e, aula, onVerPreguntas: setViendo, onCambio: () => { cargar(); onCambio?.(); } })))
       : h("div", { className: "ap-vacio" }, h("strong", null, "Todavía no hay evaluaciones"), h("span", null, "Armá una con preguntas de opción múltiple, verdadero o falso, respuesta corta o desarrollo."), h(Boton, { tono: "primario", icono: "mas", onClick: () => setNueva(true) }, "Nueva evaluación")),
     nueva ? h(PanelNuevaEvaluacion, { aula, onCerrar: () => setNueva(false), onCreada: () => { setNueva(false); cargar(); } }) : null,
-    viendo ? h(PanelPreguntas, { aula, evaluacion: viendo, onCerrar: () => setViendo(null) }) : null,
-    notas ? h(PanelCorreccion, { aula, actividad: { tipo: "evaluacion", id: notas.id, titulo: notas.titulo }, onCerrar: () => setNotas(null), onCambio: cargar }) : null
+    viendo ? h(PanelPreguntas, { aula, evaluacion: viendo, onCerrar: () => setViendo(null) }) : null
   );
 }
