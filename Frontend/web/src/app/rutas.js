@@ -34,6 +34,11 @@ import DocenteDashboardView from "../modules/docente/docente-dashboard-view.js";
 import DocenteAsistenciasView from "../modules/docente/docente-asistencias-view.js";
 import MisAulasView from "../modules/aula/mis-aulas-view.js";
 import AulaView from "../modules/aula/aula-view.js";
+import { conDrive } from "../modules/aula/aula-drive.js";
+
+/* Aula Prece pide conectar el Drive del docente antes de entrar. */
+const MisAulasConDrive = conDrive(MisAulasView);
+const AulaConDrive = conDrive(AulaView);
 import DocenteCursosView from "../modules/docente/docente-cursos-view.js";
 import DocenteInformesView from "../modules/docente/docente-informes-view.js";
 import BoletinesListView from "../modules/students/boletines-list-view.js";
@@ -320,7 +325,7 @@ export const RUTAS = [
   {
     patron: "#/aula",
     titulo: "Aula Prece",
-    vista: MisAulasView,
+    vista: MisAulasConDrive,
     seccion: "General",
     icono: "academic",
     padre: "#/inicio",
@@ -330,14 +335,14 @@ export const RUTAS = [
   {
     patron: "#/aula/:aulaId/:seccion",
     titulo: "Aula Prece",
-    vista: AulaView,
+    vista: AulaConDrive,
     padre: "#/aula",
     piloto: "aula"
   },
   {
     patron: "#/aula/:aulaId",
     titulo: "Aula Prece",
-    vista: AulaView,
+    vista: AulaConDrive,
     padre: "#/aula",
     piloto: "aula"
   },

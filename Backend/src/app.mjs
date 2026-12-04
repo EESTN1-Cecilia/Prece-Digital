@@ -86,6 +86,13 @@ export function createApp(rutas, { alModificar } = {}) {
 
       auditService.registrarRequest(ctx, payload);
 
+      /* Redireccion (callback de OAuth): `{ statusCode: 302, body: {}, redirect: "/ruta" }`. */
+      if (payload?.redirect) {
+        response.writeHead(payload.statusCode ?? 302, { Location: payload.redirect, "Cache-Control": "no-store" });
+        response.end();
+        return;
+      }
+
       if (payload && Object.hasOwn(payload, "statusCode") && Object.hasOwn(payload, "body")) {
         sendJson(response, payload.statusCode, payload.body);
         return;

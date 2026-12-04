@@ -408,3 +408,29 @@ label.ap-opcion { grid-template-columns: auto auto; padding: 8px 12px; }
   .ap-btn, .ap-icono-btn { min-height: 44px; }
   .ap-icono-btn { min-width: 44px; }
 }
+
+/* ---------- conexion con Google Drive ---------- */
+.ap-drive__cuenta { display: flex; align-items: center; gap: 14px; margin: 20px 0; padding: 14px 16px; border: 1px solid var(--ap-linea); border-radius: 14px; background: var(--ap-indigo-s); min-width: 0; }
+.ap-drive__cuenta > div { display: grid; gap: 2px; min-width: 0; }
+.ap-drive__cuenta b { font-size: 16px; overflow-wrap: anywhere; }
+.ap-drive__cuenta span:not(.ap-drive__avatar) { color: var(--ap-gris); font-size: 13px; }
+.ap-drive__avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ap-indigo); color: #fff; font-weight: 800; }
+.ap-drive__permisos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.ap-drive__caja { padding: 14px 16px; border-radius: 14px; border: 1px solid; }
+.ap-drive__caja strong { display: block; margin-bottom: 8px; }
+.ap-drive__caja ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
+.ap-drive__caja--si { background: var(--ap-ok-s); border-color: #b9dfca; }
+.ap-drive__caja--si strong { color: var(--ap-ok); }
+.ap-drive__caja--no { background: var(--ap-al-s); border-color: #f0c4c1; }
+.ap-drive__caja--no strong { color: var(--ap-al); }
+.ap-drive__acciones { margin-top: 18px; }
+.ap-drive__pasos { margin: 0; padding-left: 20px; display: grid; gap: 12px; line-height: 1.5; }
+.ap-drive__tarjeta { margin-top: 18px; padding-top: 4px; border-top: 1px solid var(--ap-linea2); }
+.ap-drive__tarjeta .ap-tit-sec { margin-top: 12px; }
+.ap-drive__tarjeta .ap-mut { margin: 10px 0 0; overflow-wrap: anywhere; }
+.ap-drive__soltar { border: 0; background: none; padding: 6px 4px; font: inherit; font-weight: 700; color: var(--ap-indigo); cursor: pointer; }
+.ap-drive__soltar:hover:not(:disabled) { text-decoration: underline; }
+.ap-drive__soltar:disabled { opacity: 0.55; cursor: not-allowed; }
+.ap-drive__soltar:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; border-radius: 6px; }
+@media (max-width: 1100px) { .ap-pagina--inicio.ap-drive { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .ap-drive__permisos { grid-template-columns: minmax(0, 1fr); } }

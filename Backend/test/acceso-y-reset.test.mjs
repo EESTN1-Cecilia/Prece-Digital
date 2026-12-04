@@ -15,7 +15,9 @@ const RUTAS_PUBLICAS = new Set([
   "GET /health",
   "POST /api/v1/auth/login",
   "POST /api/v1/auth/refresh",
-  "POST /api/v1/auth/logout"
+  "POST /api/v1/auth/logout",
+  /* Vuelta de Google (OAuth de Drive): la abre el navegador sin sesion; se identifica por el state firmado. */
+  "GET /api/v1/aula/drive/callback"
 ]);
 let servidor;
 const sesiones = {};
@@ -65,7 +67,7 @@ beforeEach(async () => {
 
 const idDe = (email) => userRepository.findByEmail(email, { includeInactive: true }).id;
 
-test("toda ruta de la API, salvo las 6 publicas, rechaza con 401 sin token y con token falso", async () => {
+test("toda ruta de la API, salvo las 7 publicas, rechaza con 401 sin token y con token falso", async () => {
   const protegidas = apiRoutes.filter((ruta) => !RUTAS_PUBLICAS.has(`${ruta.method} ${ruta.path}`));
   assert.ok(protegidas.length > 400);
   const fallas = [];

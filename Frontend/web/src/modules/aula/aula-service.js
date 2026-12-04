@@ -13,12 +13,19 @@ import { pedir } from "../../services/http.js";
      GET|PATCH|DELETE /api/v1/aula/aulas/:aulaId/evaluaciones/:id
      GET|PUT /api/v1/aula/aulas/:aulaId/calificaciones          { alumnoId, actividadTipo, actividadId, estado, nota, devolucion }
      POST   /api/v1/aula/aulas/:aulaId/archivos                 { nombre, tipo, dataUrl }  (hasta 5 MB)
-     GET|DELETE /api/v1/aula/aulas/:aulaId/archivos/:id */
+     GET|DELETE /api/v1/aula/aulas/:aulaId/archivos/:id
+     GET    /api/v1/aula/drive/estado                           { configurado, conectado, googleEmail }
+     GET    /api/v1/aula/drive/conectar                         { url } para autorizar en Google
+     DELETE /api/v1/aula/drive                                  desconectar el Drive */
 
 const base = (aulaId) => `/api/v1/aula/aulas/${encodeURIComponent(aulaId)}`;
 const json = (metodo, datos, recurso) => ({ method: metodo, recurso, body: JSON.stringify(datos) });
 
 export const AulaService = {
+  driveEstado: () => pedir("/api/v1/aula/drive/estado", { recurso: "tu Google Drive" }),
+  driveConectar: () => pedir("/api/v1/aula/drive/conectar", { recurso: "la conexión con Google Drive" }),
+  driveDesconectar: () => pedir("/api/v1/aula/drive", { method: "DELETE", recurso: "tu Google Drive" }),
+
   /* Cuerpo completo: { data: aulas, cursosParaPrueba: [{ anio, division, curso }] }. */
   misAulas: () => pedir("/api/v1/aula/aulas", { recurso: "tus aulas", crudo: true }),
   crearAulaDePrueba: (datos) => pedir("/api/v1/aula/aulas", json("POST", datos, "el aula de prueba")),

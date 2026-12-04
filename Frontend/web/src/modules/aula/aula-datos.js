@@ -158,3 +158,29 @@ export function medidasReducidas(ancho, alto, maximo = 1600) {
   const escala = maximo / mayor;
   return { ancho: Math.round(ancho * escala), alto: Math.round(alto * escala) };
 }
+
+/* ---------- conexion con Google Drive ---------- */
+
+const MOTIVOS = {
+  otra_cuenta: "Elegiste una cuenta de Google distinta a la de Prece. Volvé a intentar y elegí la misma cuenta con la que entrás acá.",
+  sin_permiso: "Google no te dio el permiso para guardar archivos en tu Drive. Volvé a intentar y dejá tildada la casilla de Drive.",
+  cancelado: "Cancelaste la conexión antes de terminar. Cuando quieras, volvé a intentar.",
+  estado_invalido: "El intento de conexión venció. Volvé a intentar.",
+  no_configurado: "La conexión con Google Drive todavía no está configurada en el servidor.",
+  google: "Google no pudo completar la conexión. Probá de nuevo en un momento."
+};
+
+export const textoDeMotivo = (motivo) => MOTIVOS[motivo] ?? MOTIVOS.google;
+
+/* El resultado vuelve en la URL (?drive=ok|error&motivo=...) antes del #: se lee una vez y se limpia. */
+export function resultadoEnUrl(ubicacion = window.location, historial = window.history) {
+  const params = new URLSearchParams(ubicacion.search);
+  const resultado = params.get("drive");
+  if (!resultado) return null;
+  const motivo = params.get("motivo");
+  params.delete("drive");
+  params.delete("motivo");
+  const resto = params.toString();
+  historial?.replaceState?.(null, "", `${ubicacion.pathname}${resto ? `?${resto}` : ""}${ubicacion.hash}`);
+  return resultado === "ok" ? { ok: true } : { ok: false, motivo };
+}

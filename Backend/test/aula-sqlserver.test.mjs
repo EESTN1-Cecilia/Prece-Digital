@@ -29,8 +29,10 @@ test("el ORDER BY nunca repite una columna (SQL Server da error 169)", async () 
 
 test("crea las tablas una sola vez, con sus claves foráneas, e inserta con parámetros", async () => {
   const creadas = consultas.filter((c) => /CREATE TABLE dbo\.aula_/.test(c.texto)).length;
-  assert.equal(creadas, 9);
+  assert.equal(creadas, 10);
   assert.ok(consultas.some((c) => /ALTER COLUMN texto NVARCHAR\(MAX\)/.test(c.texto)), "el texto del muro pasa a NVARCHAR(MAX)");
+  assert.ok(consultas.some((c) => /ADD drive_id NVARCHAR\(100\) NULL/.test(c.texto)), "los adjuntos suman el id de Drive");
+  assert.ok(consultas.some((c) => /CREATE TABLE dbo\.aula_drive_cuentas/.test(c.texto)), "tabla de cuentas de Drive");
   assert.ok(consultas.some((c) => /FOREIGN KEY \(aula_id\) REFERENCES dbo\.aula_aulas\(id\)/.test(c.texto)));
 
   const registro = await repositorio.crear("aulas", { docenteEmail: "pgareis@abc.gob.ar", anio: 4, dePrueba: true, grupoTaller: undefined });
@@ -39,7 +41,7 @@ test("crea las tablas una sola vez, con sus claves foráneas, e inserta con par�
   assert.deepEqual(insert.parametros, { p0: "pgareis@abc.gob.ar", p1: 4, p2: 1 });
   assert.equal(registro.docenteEmail, "pgareis@abc.gob.ar");
   assert.equal(registro.creadoEn, "2026-12-03T12:00:00.000Z");
-  assert.equal(consultas.filter((c) => /CREATE TABLE/.test(c.texto)).length, 9, "no vuelve a crear tablas");
+  assert.equal(consultas.filter((c) => /CREATE TABLE/.test(c.texto)).length, 10, "no vuelve a crear tablas");
 });
 
 test("los adjuntos se listan sin traer el contenido", async () => {

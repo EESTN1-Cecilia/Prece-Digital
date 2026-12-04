@@ -141,13 +141,18 @@ export function CampoAdjuntos({ aulaId, archivos, setArchivos }) {
         h("svg", { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h("path", { d: "M21 11l-8.5 8.5a5 5 0 01-7-7L14 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L15 7" })),
         "Elegir archivos"
       ),
-      h("span", { className: "ap-adj__ayuda" }, "o arrastralos acá · PDF, Word, Excel, PowerPoint, JPG, PNG o ZIP · ", h("b", null, "hasta 5 MB cada uno"), ` · máximo ${MAX_ARCHIVOS}`)
+      h("span", { className: "ap-adj__ayuda" }, "o arrastralos acá · PDF, Word, Excel, PowerPoint, JPG, PNG o ZIP · ", h("b", null, "hasta 5 MB cada uno"), ` · máximo ${MAX_ARCHIVOS} · se guardan en tu Google Drive`)
     ),
     aviso ? h("p", { className: "ap-campo__error", role: "alert" }, aviso) : null
   );
 }
 
 async function descargar(aulaId, archivo, setError) {
+  /* Los adjuntos viven en el Drive del docente: se abren con su enlace. */
+  if (archivo.enlace) {
+    window.open(archivo.enlace, "_blank", "noopener,noreferrer");
+    return;
+  }
   try {
     const datos = await AulaService.descargarArchivo(aulaId, archivo.id);
     const respuesta = await fetch(datos.dataUrl);
@@ -186,8 +191,9 @@ function Miniatura({ aulaId, archivo, onDescargar }) {
 export function ListaArchivos({ aulaId, archivos = [] }) {
   const [error, setError] = useState(null);
   if (!archivos.length) return null;
-  const fotos = archivos.filter((a) => a.tipo?.startsWith("image/"));
-  const otros = archivos.filter((a) => !a.tipo?.startsWith("image/"));
+  const esFotoGuardada = (a) => a.tipo?.startsWith("image/") && !a.enlace;
+  const fotos = archivos.filter(esFotoGuardada);
+  const otros = archivos.filter((a) => !esFotoGuardada(a));
   return h(
     "div",
     { className: "ap-adjuntos" },
@@ -197,7 +203,7 @@ export function ListaArchivos({ aulaId, archivos = [] }) {
         { key: a.id, className: "ap-arch" },
         h(IconoArchivo, { nombre: a.nombre }),
         h("div", { className: "ap-arch__datos" }, h("b", null, a.nombre), h("small", null, tamanoLegible(a.tamano))),
-        h("button", { type: "button", className: "ap-arch__bajar", onClick: () => descargar(aulaId, a, setError) }, "Descargar")
+        h("button", { type: "button", className: "ap-arch__bajar", onClick: () => descargar(aulaId, a, setError) }, a.enlace ? "Abrir" : "Descargar")
       )
     ),
     fotos.map((a) => h(Miniatura, { key: a.id, aulaId, archivo: a, onDescargar: () => descargar(aulaId, a, setError) })),

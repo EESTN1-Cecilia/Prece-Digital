@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { claseArchivo, medidasReducidas, problemaDeArchivo, tamanoLegible, codigoMateria, fechaCorta, formatoNota, iniciales, localAIso, nombreAlumno, problemaDePregunta, promedioColumna, seccionValida, tonoNota, valoracionDe } from "./aula-datos.js";
+import { resultadoEnUrl, textoDeMotivo, claseArchivo, medidasReducidas, problemaDeArchivo, tamanoLegible, codigoMateria, fechaCorta, formatoNota, iniciales, localAIso, nombreAlumno, problemaDePregunta, promedioColumna, seccionValida, tonoNota, valoracionDe } from "./aula-datos.js";
 
 test("códigos, iniciales y nombres", () => {
   assert.equal(codigoMateria("Matemática"), "MAT");
@@ -50,4 +50,15 @@ test("adjuntos: tipos, tamaño y fotos reducidas", () => {
   assert.equal(problemaDeArchivo("foto.jpg", 1000), null);
   assert.deepEqual(medidasReducidas(4000, 3000), { ancho: 1600, alto: 1200 });
   assert.deepEqual(medidasReducidas(800, 600), { ancho: 800, alto: 600 });
+});
+
+test("el resultado de conectar Drive se lee de la URL y se limpia", () => {
+  const cambios = [];
+  const historial = { replaceState: (...args) => cambios.push(args[2]) };
+  assert.deepEqual(resultadoEnUrl({ search: "?drive=ok", pathname: "/", hash: "#/aula" }, historial), { ok: true });
+  assert.deepEqual(resultadoEnUrl({ search: "?drive=error&motivo=otra_cuenta&x=1", pathname: "/", hash: "#/aula" }, historial), { ok: false, motivo: "otra_cuenta" });
+  assert.deepEqual(cambios, ["/#/aula", "/?x=1#/aula"]);
+  assert.equal(resultadoEnUrl({ search: "", pathname: "/", hash: "#/aula" }, historial), null);
+  assert.match(textoDeMotivo("otra_cuenta"), /cuenta de Google distinta/);
+  assert.match(textoDeMotivo("inventado"), /no pudo completar/);
 });

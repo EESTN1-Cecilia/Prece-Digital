@@ -7,6 +7,7 @@
      notas NO se pasan a la planilla oficial. */
 
 import repositorio from "./repositorio.mjs";
+import driveService from "./drive.service.mjs";
 import { getStore } from "../../database/memory-store.mjs";
 import studentRepository from "../students/students.repository.mjs";
 import { DIVISIONES_CATALOGO, buscarDivision } from "../students/catalogo.mjs";
@@ -40,7 +41,7 @@ const TIPOS_ARCHIVO = {
   png: { tipo: "image/png", firma: [0x89, 0x50, 0x4e, 0x47] },
   zip: { tipo: "application/zip", firma: [0x50, 0x4b] }
 };
-const CAMPOS_ARCHIVO = ["nombre", "tipo", "tamano", "publicacionId", "trabajoId"];
+const CAMPOS_ARCHIVO = ["nombre", "tipo", "tamano", "publicacionId", "trabajoId", "driveId", "enlaceDrive"];
 
 const emailDe = (user) => String(user?.email ?? "").trim().toLowerCase();
 const soloDigitos = (valor) => String(valor ?? "").replace(/\D/g, "");
@@ -105,7 +106,7 @@ function textoConFormato(valor, { campo, obligatorio = false, mensaje }, errores
   return visible ? html : null;
 }
 
-const vistaArchivo = (a) => ({ id: String(a.id), nombre: a.nombre, tipo: a.tipo, tamano: Number(a.tamano) });
+const vistaArchivo = (a) => ({ id: String(a.id), nombre: a.nombre, tipo: a.tipo, tamano: Number(a.tamano), enlace: a.enlaceDrive ?? null });
 
 /* Adjuntos que se van a vincular: del aula, sin vincular todavia y como mucho MAX_ARCHIVOS. */
 async function archivosParaVincular(aula, ids, errores) {
@@ -595,13 +596,17 @@ const aulaService = {
     else if (contenido.length > MAX_ARCHIVO_BYTES) errores.push({ field: "dataUrl", message: "El archivo supera el máximo de 5 MB." });
     else if (permitido && !permitido.firma.every((byte, i) => contenido[i] === byte)) errores.push({ field: "dataUrl", message: `El contenido no corresponde a un archivo .${extension}.` });
     cortarSiHayErrores(errores);
-    const archivo = await repositorio.crear("archivos", { aulaId: aula.id, nombre, tipo: permitido.tipo, tamano: contenido.length, contenido, autorEmail: emailDe(user), publicacionId: null, trabajoId: null });
+    /* El archivo se guarda en el Drive del docente; en Prece quedan solo el nombre, el tamano y el enlace. */
+    if (!(await driveService.estaConectado(emailDe(user)))) throw conflicto("Conectá tu Google Drive para adjuntar archivos.");
+    const { driveId, enlace } = await driveService.subir(emailDe(user), { nombre, tipo: permitido.tipo, contenido });
+    const archivo = await repositorio.crear("archivos", { aulaId: aula.id, nombre, tipo: permitido.tipo, tamano: contenido.length, contenido: null, driveId, enlaceDrive: enlace, autorEmail: emailDe(user), publicacionId: null, trabajoId: null });
     return { statusCode: 201, body: { data: vistaArchivo(archivo) } };
   },
 
   async descargarArchivo(user, aulaId, archivoId) {
     const aula = await aulaPropia(user, aulaId);
     const archivo = await propiaDeAula("archivos", archivoId, aula);
+    if (archivo.driveId) return { statusCode: 200, body: { data: vistaArchivo(archivo) } };
     const contenido = Buffer.isBuffer(archivo.contenido) ? archivo.contenido : Buffer.from(archivo.contenido ?? []);
     return { statusCode: 200, body: { data: { ...vistaArchivo(archivo), dataUrl: `data:${archivo.tipo};base64,${contenido.toString("base64")}` } } };
   },
@@ -611,6 +616,7 @@ const aulaService = {
     const aula = await aulaPropia(user, aulaId);
     const archivo = await propiaDeAula("archivos", archivoId, aula);
     if (archivo.publicacionId || archivo.trabajoId) throw conflicto("El archivo ya está publicado: borrá la publicación o el trabajo.");
+    if (archivo.driveId) await driveService.quitar(emailDe(user), archivo.driveId);
     await repositorio.borrar("archivos", archivoId);
     return { statusCode: 200, body: { data: { id: String(archivoId), eliminado: true } } };
   },

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { h, IconoFigma } from "../../layouts/site-layout.js";
-import { useUsuarioActual } from "../../estado/index.js";
+import { useSesion, useUsuarioActual } from "../../estado/index.js";
 import { BotonVolverDireccion } from "../../components/common/boton-volver-direccion.js";
 import { StudentsService } from "../students/students-service.js";
 import { AsistenciasService, calcularMetricasPlanilla } from "../attendance/asistencias-service.js";
@@ -193,6 +193,8 @@ function DocenteKpiGrid({
 
 export default function DocenteDashboardView() {
   const user = useUsuarioActual();
+  /* Aula Prece (piloto): la tarjeta solo aparece si el servidor habilito la funcion para esta cuenta. */
+  const conAulaPrece = (useSesion().usuario?.funcionesPiloto ?? []).includes("aula");
   const [cursos, setCursos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -524,7 +526,7 @@ export default function DocenteDashboardView() {
     // 3. Módulos Autorizados del Docente (KPI Cards)
     h(
       "div",
-      { className: "docente-modules-grid" },
+      { className: `docente-modules-grid${conAulaPrece ? " docente-modules-grid--cuatro" : ""}` },
 
       // Módulo A: Planillas de Asistencia
       h(
@@ -607,6 +609,40 @@ export default function DocenteDashboardView() {
           )
         )
       ),
+
+      // Módulo Aula Prece (piloto)
+      conAulaPrece
+        ? h(
+            "div",
+            { className: "docente-module-card docente-module-card--aula" },
+            h(
+              "div",
+              { className: "docente-module-card__top" },
+              h(
+                "div",
+                { className: "docente-module-icon-wrap docente-module-icon-wrap--aula" },
+                h(
+                  "svg",
+                  { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" },
+                  h("path", { d: "M12 4l9 5-9 5-9-5 9-5z" }),
+                  h("path", { d: "M7 11.5V16c3 2 7 2 10 0v-4.5" })
+                )
+              ),
+              h(
+                "div",
+                { className: "docente-module-title-wrap" },
+                h("h2", { className: "docente-module-name" }, "Aula Prece"),
+                h("p", { className: "docente-module-desc" }, "Muro, trabajos, evaluaciones y notas de cada cátedra, con los alumnos del curso adentro.")
+              )
+            ),
+            h(
+              "div",
+              { className: "docente-module-card__footer" },
+              h("span", { className: "docente-module-badge docente-module-badge--aula" }, "En prueba"),
+              h("a", { href: "#/aula", className: "docente-module-link-btn docente-module-link-btn--primary" }, "Abrir Aula Prece ➔")
+            )
+          )
+        : null,
 
       // Módulo C: Resumen de Cursos a Cargo
       h(

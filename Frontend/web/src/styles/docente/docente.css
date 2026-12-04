@@ -389,6 +389,26 @@
   border: 1px solid #bbf7d0;
 }
 
+/* Aula Prece (piloto): colores de Prece Digital (indigo y celeste). */
+.docente-module-icon-wrap--aula {
+  background: #eef0fa;
+  color: #404d94;
+  border: 1px solid #c6cbec;
+}
+
+.docente-module-badge--aula {
+  background: #eaf6fa;
+  color: #1f4f63;
+}
+
+/* Con la tarjeta de Aula Prece son cuatro modulos: grilla de 2 x 2 desde tablet
+   (doble clase para ganarle a base/responsive.css). */
+@media (min-width: 700px) {
+  .docente-modules-grid.docente-modules-grid--cuatro {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .docente-module-icon-wrap--cursos {
   background: #faf5ff;
   color: #7e22ce;

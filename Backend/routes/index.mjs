@@ -595,6 +595,11 @@ const rutasDeclaradas = [
   { method: "GET", path: "/api/v1/aula/aulas/:aulaId/calificaciones", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.calificaciones },
   { method: "PUT", path: "/api/v1/aula/aulas/:aulaId/calificaciones", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.guardarNota },
   /* Adjuntos (5 MB por archivo; en base64 ocupa ~4/3, mas el JSON). */
+  /* Google Drive del docente. El callback lo abre el navegador al volver de Google (sin sesion): se identifica por el `state` firmado. */
+  { method: "GET", path: "/api/v1/aula/drive/estado", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.driveEstado },
+  { method: "GET", path: "/api/v1/aula/drive/conectar", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.driveConectar },
+  { method: "GET", path: "/api/v1/aula/drive/callback", handler: aulaController.driveCallback },
+  { method: "DELETE", path: "/api/v1/aula/drive", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.driveDesconectar },
   { method: "POST", path: "/api/v1/aula/aulas/:aulaId/archivos", middlewares: [verifyToken, requiereAulaPiloto], maxBodyBytes: 8 * 1024 * 1024, handler: aulaController.subirArchivo },
   { method: "GET", path: "/api/v1/aula/aulas/:aulaId/archivos/:archivoId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.descargarArchivo },
   { method: "DELETE", path: "/api/v1/aula/aulas/:aulaId/archivos/:archivoId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.borrarArchivo },
