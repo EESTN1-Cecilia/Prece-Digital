@@ -2,7 +2,7 @@
 
 <!-- Archivo generado por `npm run docs:endpoints` desde routes/index.mjs. No editar a mano. -->
 
-Total: 486 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
+Total: 506 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo las rutas publicas.
 
 ## health
 
@@ -707,6 +707,31 @@ Total: 486 endpoints. Autenticacion: `Authorization: Bearer <accessToken>` salvo
 | POST | `/api/v1/devices` | sesion valida |
 | GET | `/api/v1/devices` | sesion valida |
 | DELETE | `/api/v1/devices/:deviceId` | sesion valida |
+
+## aula
+
+| Metodo | Ruta | Permiso |
+| --- | --- | --- |
+| GET | `/api/v1/aula/aulas` | sesion valida |
+| POST | `/api/v1/aula/aulas` | sesion valida |
+| GET | `/api/v1/aula/estado` | sesion valida |
+| GET | `/api/v1/aula/aulas/:aulaId` | sesion valida |
+| GET | `/api/v1/aula/aulas/:aulaId/personas` | sesion valida |
+| GET | `/api/v1/aula/aulas/:aulaId/muro` | sesion valida |
+| POST | `/api/v1/aula/aulas/:aulaId/muro` | sesion valida |
+| PATCH | `/api/v1/aula/aulas/:aulaId/muro/:publicacionId` | sesion valida |
+| DELETE | `/api/v1/aula/aulas/:aulaId/muro/:publicacionId` | sesion valida |
+| GET | `/api/v1/aula/aulas/:aulaId/trabajos` | sesion valida |
+| POST | `/api/v1/aula/aulas/:aulaId/trabajos` | sesion valida |
+| PATCH | `/api/v1/aula/aulas/:aulaId/trabajos/:trabajoId` | sesion valida |
+| DELETE | `/api/v1/aula/aulas/:aulaId/trabajos/:trabajoId` | sesion valida |
+| GET | `/api/v1/aula/aulas/:aulaId/evaluaciones` | sesion valida |
+| POST | `/api/v1/aula/aulas/:aulaId/evaluaciones` | sesion valida |
+| GET | `/api/v1/aula/aulas/:aulaId/evaluaciones/:evaluacionId` | sesion valida |
+| PATCH | `/api/v1/aula/aulas/:aulaId/evaluaciones/:evaluacionId` | sesion valida |
+| DELETE | `/api/v1/aula/aulas/:aulaId/evaluaciones/:evaluacionId` | sesion valida |
+| GET | `/api/v1/aula/aulas/:aulaId/calificaciones` | sesion valida |
+| PUT | `/api/v1/aula/aulas/:aulaId/calificaciones` | sesion valida |
 
 ## materias-curso
 

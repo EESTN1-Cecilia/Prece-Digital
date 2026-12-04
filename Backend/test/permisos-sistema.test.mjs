@@ -37,8 +37,9 @@ const SOLO_SESION = new Set(["/api/v1/auth/me", "/api/v1/auth/permissions", "/ap
    - calendario (lectura), calificaciones/periodos (lectura) y devices: informacion institucional
      de solo lectura o del propio usuario (devices filtra por el usuario del token).
    - auth/change-password: cada persona cambia su propia clave; exige la clave actual. */
-/* Rutas protegidas por rol (soloPersonal / soloDireccion) en lugar de un permiso del catalogo. */
-const POR_ROL = /^\/api\/v1\/(informes-direccion|pedidos-direccion|preceptores\/del-curso)/;
+/* Rutas protegidas por rol (soloPersonal / soloDireccion) en lugar de un permiso del catalogo.
+   aula: piloto guardado por cuenta habilitada (requiereAulaPiloto, AULA_PILOTO_EMAILS). */
+const POR_ROL = /^\/api\/v1\/(informes-direccion|pedidos-direccion|preceptores\/del-curso|aula\/)/;
 const ABIERTAS_A_SESION = new Set(["GET /api/v1/modules", "GET /api/v1/roles", "GET /api/v1/calendario/eventos", "GET /api/v1/calendario/avisos", "GET /api/v1/calificaciones/periodos", "POST /api/v1/auth/change-password", "POST /api/v1/devices", "GET /api/v1/devices", "DELETE /api/v1/devices/:deviceId"]);
 
 const CUENTAS = {
@@ -273,7 +274,8 @@ test("web: cada permiso de una pantalla esta concedido a algun rol (no hay panta
   const web = await cargarWeb();
   assert.ok(!web.error, `no se pudo cargar la tabla de rutas: ${web.error?.message}`);
   const inalcanzables = [];
-  for (const ruta of web.RUTAS.filter((r) => !r.publica)) {
+  /* Las rutas en prueba (piloto) dependen de la cuenta, no del rol: se prueban en navegacion.test.mjs. */
+  for (const ruta of web.RUTAS.filter((r) => !r.publica && !r.piloto)) {
     const alguien = Object.values(ROLES).some((rol) => web.decidirAcceso({ ruta }, sesionDe(rol)).tipo === web.ACCESO.permitido);
     if (!alguien) inalcanzables.push(ruta.patron);
   }

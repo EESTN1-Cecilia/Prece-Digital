@@ -32,6 +32,8 @@ import JefaturaDashboardView from "../modules/jefatura/jefatura-dashboard-view.j
 import ServerDashboardView from "../modules/server/server-dashboard-view.js";
 import DocenteDashboardView from "../modules/docente/docente-dashboard-view.js";
 import DocenteAsistenciasView from "../modules/docente/docente-asistencias-view.js";
+import MisAulasView from "../modules/aula/mis-aulas-view.js";
+import AulaView from "../modules/aula/aula-view.js";
 import DocenteCursosView from "../modules/docente/docente-cursos-view.js";
 import DocenteInformesView from "../modules/docente/docente-informes-view.js";
 import BoletinesListView from "../modules/students/boletines-list-view.js";
@@ -312,6 +314,32 @@ export const RUTAS = [
     padre: "#/inicio",
     roles: ["docente", "director", "admin"],
     enMenu: true
+  },
+  /* Aula Prece (piloto): solo para las cuentas que el servidor habilita
+     (usuario.funcionesPiloto incluye "aula"); el resto no ve la opcion. */
+  {
+    patron: "#/aula",
+    titulo: "Aula Prece",
+    vista: MisAulasView,
+    seccion: "General",
+    icono: "academic",
+    padre: "#/inicio",
+    piloto: "aula",
+    enMenu: true
+  },
+  {
+    patron: "#/aula/:aulaId/:seccion",
+    titulo: "Aula Prece",
+    vista: AulaView,
+    padre: "#/aula",
+    piloto: "aula"
+  },
+  {
+    patron: "#/aula/:aulaId",
+    titulo: "Aula Prece",
+    vista: AulaView,
+    padre: "#/aula",
+    piloto: "aula"
   },
   {
     patron: "#/docente/informes",

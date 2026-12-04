@@ -1,0 +1,121 @@
+/* Tablas relacionales de Aula Prece (SQL Server). Cada entidad tiene su tabla y
+   se vinculan por claves foraneas; nada se guarda como JSON.
+
+     aula_aulas ──< aula_publicaciones ──< aula_publicacion_opciones
+         │    └──< aula_trabajos
+         │    └──< aula_evaluaciones ──< aula_preguntas ──< aula_opciones
+         └──< aula_notas (alumno x trabajo/evaluacion)
+
+   `columnas` es la lista blanca de lo que se puede leer y escribir de cada tabla:
+   los repositorios arman las consultas solo con estos nombres. */
+
+export const TABLAS = {
+  aulas: {
+    tabla: "aula_aulas",
+    columnas: {
+      docente_email: "NVARCHAR(254) NOT NULL",
+      catedra_id: "NVARCHAR(80) NULL",
+      anio: "INT NOT NULL",
+      division: "NVARCHAR(4) NOT NULL",
+      grupo_taller: "NVARCHAR(10) NULL",
+      materia: "NVARCHAR(120) NOT NULL",
+      tipo: "NVARCHAR(10) NOT NULL",
+      de_prueba: "BIT NOT NULL CONSTRAINT df_aula_aulas_prueba DEFAULT 0"
+    },
+    indices: ["CREATE INDEX ix_aula_aulas_docente ON dbo.aula_aulas (docente_email) WHERE activo = 1"]
+  },
+  publicaciones: {
+    tabla: "aula_publicaciones",
+    padre: { columna: "aula_id", tabla: "aula_aulas" },
+    columnas: {
+      aula_id: "INT NOT NULL",
+      tipo: "NVARCHAR(20) NOT NULL",
+      titulo: "NVARCHAR(200) NULL",
+      texto: "NVARCHAR(4000) NOT NULL",
+      enlace: "NVARCHAR(500) NULL",
+      fijada: "BIT NOT NULL CONSTRAINT df_aula_publicaciones_fijada DEFAULT 0",
+      autor_email: "NVARCHAR(254) NOT NULL"
+    }
+  },
+  opcionesPublicacion: {
+    tabla: "aula_publicacion_opciones",
+    padre: { columna: "publicacion_id", tabla: "aula_publicaciones" },
+    columnas: {
+      publicacion_id: "INT NOT NULL",
+      orden: "INT NOT NULL",
+      texto: "NVARCHAR(200) NOT NULL"
+    }
+  },
+  trabajos: {
+    tabla: "aula_trabajos",
+    padre: { columna: "aula_id", tabla: "aula_aulas" },
+    columnas: {
+      aula_id: "INT NOT NULL",
+      unidad: "NVARCHAR(120) NULL",
+      titulo: "NVARCHAR(200) NOT NULL",
+      consigna: "NVARCHAR(4000) NOT NULL",
+      enlace: "NVARCHAR(500) NULL",
+      vence_en: "DATETIME2 NULL",
+      con_nota: "BIT NOT NULL CONSTRAINT df_aula_trabajos_nota DEFAULT 1",
+      cuenta_para: "NVARCHAR(20) NULL",
+      peso: "INT NULL",
+      estado: "NVARCHAR(12) NOT NULL"
+    }
+  },
+  evaluaciones: {
+    tabla: "aula_evaluaciones",
+    padre: { columna: "aula_id", tabla: "aula_aulas" },
+    columnas: {
+      aula_id: "INT NOT NULL",
+      titulo: "NVARCHAR(200) NOT NULL",
+      modalidad: "NVARCHAR(12) NOT NULL",
+      fecha: "DATETIME2 NULL",
+      duracion_min: "INT NULL",
+      cuenta_para: "NVARCHAR(20) NULL",
+      peso: "INT NULL",
+      estado: "NVARCHAR(12) NOT NULL"
+    }
+  },
+  preguntas: {
+    tabla: "aula_preguntas",
+    padre: { columna: "evaluacion_id", tabla: "aula_evaluaciones" },
+    columnas: {
+      evaluacion_id: "INT NOT NULL",
+      orden: "INT NOT NULL",
+      tipo: "NVARCHAR(12) NOT NULL",
+      enunciado: "NVARCHAR(2000) NOT NULL",
+      puntos: "INT NOT NULL"
+    }
+  },
+  opciones: {
+    tabla: "aula_opciones",
+    padre: { columna: "pregunta_id", tabla: "aula_preguntas" },
+    columnas: {
+      pregunta_id: "INT NOT NULL",
+      orden: "INT NOT NULL",
+      texto: "NVARCHAR(400) NOT NULL",
+      correcta: "BIT NOT NULL CONSTRAINT df_aula_opciones_correcta DEFAULT 0"
+    }
+  },
+  notas: {
+    tabla: "aula_notas",
+    padre: { columna: "aula_id", tabla: "aula_aulas" },
+    columnas: {
+      aula_id: "INT NOT NULL",
+      alumno_id: "NVARCHAR(80) NOT NULL",
+      actividad_tipo: "NVARCHAR(12) NOT NULL",
+      actividad_id: "INT NOT NULL",
+      estado: "NVARCHAR(14) NOT NULL",
+      nota: "DECIMAL(4,2) NULL",
+      devolucion: "NVARCHAR(2000) NULL"
+    },
+    indices: ["CREATE UNIQUE INDEX ux_aula_notas_actividad ON dbo.aula_notas (actividad_tipo, actividad_id, alumno_id) WHERE activo = 1"]
+  }
+};
+
+/* Orden de creacion: primero las tablas padre. */
+export const ORDEN = ["aulas", "publicaciones", "opcionesPublicacion", "trabajos", "evaluaciones", "preguntas", "opciones", "notas"];
+
+/* camelCase <-> snake_case para pasar entre la API y las columnas. */
+export const aColumna = (campo) => campo.replace(/[A-Z]/g, (letra) => `_${letra.toLowerCase()}`);
+export const aCampo = (columna) => columna.replace(/_([a-z])/g, (_, letra) => letra.toUpperCase());

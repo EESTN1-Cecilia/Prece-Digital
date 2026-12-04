@@ -102,6 +102,16 @@ function tieneRol(ruta, sesion) {
   return requeridos.some((rol) => propios.has(rol));
 }
 
+/* Funciones en prueba (p. ej. Aula Prece): la ruta marcada con `piloto` solo se
+   abre si el servidor habilito esa funcion para la cuenta (usuario.funcionesPiloto). */
+function tienePiloto(ruta, sesion) {
+  if (!ruta.piloto) {
+    return true;
+  }
+
+  return (sesion?.usuario?.funcionesPiloto ?? []).includes(ruta.piloto);
+}
+
 /* Decide que hacer con una ruta para la sesion actual.
 
    El orden de las comprobaciones evita el parpadeo y las redirecciones de mas:
@@ -128,6 +138,10 @@ export function decidirAcceso(resultado, sesion) {
 
   if (!tieneRol(ruta, sesion)) {
     return { tipo: ACCESO.denegado, roles: ruta.roles };
+  }
+
+  if (!tienePiloto(ruta, sesion)) {
+    return { tipo: ACCESO.denegado, piloto: ruta.piloto };
   }
 
   if (!tienePermisos(ruta, sesion)) {

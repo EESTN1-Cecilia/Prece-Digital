@@ -250,7 +250,8 @@ function normalizarSesionAutenticada(datos = {}) {
   const roles = (datos.roles ?? usuario.roles).map(normalizarRol).filter((rol) => rol.id).map(conNombreDeRol);
 
   return {
-    usuario: { ...usuario, roles, assignments: asignaciones },
+    /* funcionesPiloto: pantallas en prueba que el servidor habilito para esta cuenta (p. ej. "aula"). */
+    usuario: { ...usuario, roles, assignments: asignaciones, funcionesPiloto: Array.isArray(usuarioCrudo?.funcionesPiloto) ? usuarioCrudo.funcionesPiloto : [] },
     /* Los permisos los calcula siempre el backend. */
     permisos: datos.permisos ?? datos.permissions ?? [],
     alcances: datos.alcances ?? datos.scopes ?? alcancesDesdeAsignaciones(asignaciones)

@@ -1,0 +1,508 @@
+/* Aula Prece (piloto): aulas por catedra con muro, trabajos, evaluaciones y notas.
+
+   - Las aulas salen de las catedras que Direccion le asigno al docente; si no
+     tiene ninguna, puede abrir un aula de prueba para conocer la herramienta.
+   - Los alumnos son los del curso (o del grupo de taller) de la nomina.
+   - Todo se guarda en las tablas aula_* (ver esquema.mjs). En el piloto las
+     notas NO se pasan a la planilla oficial. */
+
+import repositorio from "./repositorio.mjs";
+import { getStore } from "../../database/memory-store.mjs";
+import studentRepository from "../students/students.repository.mjs";
+import { DIVISIONES_CATALOGO, buscarDivision } from "../students/catalogo.mjs";
+import { alcanceDe, claveCurso } from "../preceptor-assignments/alcance.mjs";
+import { esMateriaDeTaller } from "../../../Shared/src/materias-taller.mjs";
+import { errorDeValidacion, noEncontrado } from "../../utils/api-error.mjs";
+
+const TIPOS_PUBLICACION = ["anuncio", "recordatorio", "pregunta", "material"];
+const ESTADOS_TRABAJO = ["publicado", "cerrado"];
+const MODALIDADES = ["en_linea", "presencial"];
+const ESTADOS_EVALUACION = ["programada", "abierta", "cerrada"];
+const TIPOS_PREGUNTA = ["opcion", "vf", "corta", "desarrollo"];
+const CUENTA_PARA = ["1c", "2c", "intensificacion", "ninguna"];
+const ESTADOS_NOTA = ["entregado", "tarde", "sin_entregar", "corregido"];
+
+const emailDe = (user) => String(user?.email ?? "").trim().toLowerCase();
+const soloDigitos = (valor) => String(valor ?? "").replace(/\D/g, "");
+
+/* ---------- validacion ---------- */
+
+function texto(valor, { campo, max, obligatorio = false }, errores) {
+  const limpio = String(valor ?? "").trim();
+  if (!limpio) {
+    if (obligatorio) errores.push({ field: campo, message: "Completá este dato." });
+    return null;
+  }
+  if (limpio.length > max) errores.push({ field: campo, message: `Puede tener hasta ${max} caracteres.` });
+  return limpio;
+}
+
+function enLista(valor, lista, campo, errores, { porDefecto = null } = {}) {
+  if (valor === undefined || valor === null || valor === "") return porDefecto;
+  const limpio = String(valor).toLowerCase();
+  if (!lista.includes(limpio)) errores.push({ field: campo, message: `Tiene que ser: ${lista.join(", ")}.` });
+  return limpio;
+}
+
+function fecha(valor, campo, errores) {
+  if (valor === undefined || valor === null || valor === "") return null;
+  const d = new Date(valor);
+  if (Number.isNaN(d.getTime())) {
+    errores.push({ field: campo, message: "La fecha no es válida." });
+    return null;
+  }
+  return d;
+}
+
+function entero(valor, { campo, min, max }, errores) {
+  if (valor === undefined || valor === null || valor === "") return null;
+  const n = Number(valor);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    errores.push({ field: campo, message: `Tiene que ser un número de ${min} a ${max}.` });
+    return null;
+  }
+  return n;
+}
+
+function enlace(valor, errores) {
+  const limpio = texto(valor, { campo: "enlace", max: 500 }, errores);
+  if (limpio && !/^https?:\/\//i.test(limpio)) errores.push({ field: "enlace", message: "El enlace tiene que empezar con http:// o https://." });
+  return limpio;
+}
+
+function cortarSiHayErrores(errores) {
+  if (errores.length > 0) throw errorDeValidacion(errores);
+}
+
+/* ---------- aulas ---------- */
+
+function catedrasDelDocente(user) {
+  const email = emailDe(user);
+  return (getStore().catedras ?? []).filter((catedra) => catedra.profesor && (catedra.profesor.id === user.id || String(catedra.profesor.email ?? "").toLowerCase() === email));
+}
+
+async function sincronizarAulas(user) {
+  const email = emailDe(user);
+  const actuales = await repositorio.listar("aulas", { docenteEmail: email });
+  const porCatedra = new Map(actuales.filter((aula) => aula.catedraId).map((aula) => [aula.catedraId, aula]));
+  for (const catedra of catedrasDelDocente(user)) {
+    if (porCatedra.has(catedra.id)) continue;
+    const materia = String(catedra.materia ?? "Materia").trim();
+    const anio = Number(catedra.anio);
+    const creada = await repositorio.crear("aulas", {
+      docenteEmail: email,
+      catedraId: catedra.id,
+      anio,
+      division: soloDigitos(catedra.numDivision ?? catedra.division),
+      grupoTaller: catedra.grupoTaller ?? null,
+      materia,
+      tipo: catedra.grupoTaller || esMateriaDeTaller(anio, materia) ? "taller" : "aula",
+      dePrueba: false
+    });
+    actuales.push(creada);
+  }
+  return actuales;
+}
+
+function alumnosDelAula(aula) {
+  return studentRepository
+    .all()
+    .filter((alumno) => alumno.isActive && Number(alumno.curso) === Number(aula.anio) && soloDigitos(alumno.division) === String(aula.division))
+    .filter((alumno) => !aula.grupoTaller || alumno.grupoTaller === aula.grupoTaller)
+    .map((alumno) => ({ id: alumno.id, nombre: alumno.nombre, apellido: alumno.apellido, dni: alumno.dni ?? null, grupoTaller: alumno.grupoTaller ?? null }))
+    .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es"));
+}
+
+function vistaAula(aula, extra = {}) {
+  const curso = buscarDivision(Number(aula.anio), String(aula.division));
+  return {
+    id: String(aula.id),
+    materia: aula.materia,
+    anio: aula.anio,
+    division: aula.division,
+    curso: `${aula.anio}° ${aula.division}`,
+    grupoTaller: aula.grupoTaller ?? null,
+    tipo: aula.tipo,
+    turno: curso?.turno ?? null,
+    orientacion: curso?.orientacion ?? null,
+    dePrueba: Boolean(aula.dePrueba),
+    ...extra
+  };
+}
+
+async function aulaPropia(user, aulaId) {
+  const aula = await repositorio.buscar("aulas", aulaId);
+  if (!aula || aula.docenteEmail !== emailDe(user)) throw noEncontrado("El aula");
+  return aula;
+}
+
+async function propiaDeAula(entidad, id, aula) {
+  const registro = await repositorio.buscar(entidad, id);
+  if (!registro || String(registro.aulaId) !== String(aula.id)) throw noEncontrado("El elemento");
+  return registro;
+}
+
+/* Cursos donde el docente puede abrir un aula de prueba: los de su alcance
+   (catedras y cursos asignados). Sin alcance acotado (Direccion), todos. Asi el
+   aula nunca muestra alumnos de un curso que no le corresponde. */
+function cursosParaPrueba(user) {
+  const alcance = alcanceDe(user);
+  return DIVISIONES_CATALOGO
+    .filter((d) => !alcance || alcance.has(claveCurso(d.anio, d.division)))
+    .map((d) => ({ anio: d.anio, division: String(d.division), curso: `${d.anio}° ${d.division}` }));
+}
+
+/* ---------- notas y promedios ---------- */
+
+function valoracion(nota) {
+  if (nota === null || nota === undefined) return null;
+  return Number(nota) >= 7 ? "TEA" : "TEP";
+}
+
+/* Promedio ponderado de las actividades con nota. "Sin entregar" cuenta como 1. */
+function promedioDe(alumnoId, actividades, notas) {
+  let suma = 0;
+  let pesos = 0;
+  for (const actividad of actividades) {
+    const registro = notas.find((n) => n.alumnoId === alumnoId && n.actividadTipo === actividad.tipo && Number(n.actividadId) === Number(actividad.id));
+    if (!registro) continue;
+    const valor = registro.estado === "sin_entregar" ? 1 : registro.nota === null || registro.nota === undefined ? null : Number(registro.nota);
+    if (valor === null) continue;
+    const peso = Number(actividad.peso) > 0 ? Number(actividad.peso) : 1;
+    suma += valor * peso;
+    pesos += peso;
+  }
+  return pesos > 0 ? Math.round((suma / pesos) * 10) / 10 : null;
+}
+
+async function actividadesConNota(aula) {
+  const [trabajos, evaluaciones] = await Promise.all([
+    repositorio.listar("trabajos", { aulaId: aula.id }),
+    repositorio.listar("evaluaciones", { aulaId: aula.id })
+  ]);
+  return [
+    ...trabajos.filter((t) => t.conNota).map((t) => ({ tipo: "trabajo", id: t.id, titulo: t.titulo, fecha: t.venceEn, peso: t.peso, estado: t.estado })),
+    ...evaluaciones.map((e) => ({ tipo: "evaluacion", id: e.id, titulo: e.titulo, fecha: e.fecha, peso: e.peso, estado: e.estado }))
+  ].sort((a, b) => String(a.fecha ?? "9999").localeCompare(String(b.fecha ?? "9999")) || a.id - b.id);
+}
+
+/* ---------- servicio ---------- */
+
+const aulaService = {
+  async misAulas(user) {
+    const aulas = await sincronizarAulas(user);
+    const vistas = [];
+    for (const aula of aulas) {
+      const [trabajos, publicaciones, evaluaciones, notas] = await Promise.all([
+        repositorio.listar("trabajos", { aulaId: aula.id }),
+        repositorio.listar("publicaciones", { aulaId: aula.id }),
+        repositorio.listar("evaluaciones", { aulaId: aula.id }),
+        repositorio.listar("notas", { aulaId: aula.id })
+      ]);
+      const abiertos = trabajos.filter((t) => t.estado === "publicado");
+      /* Proximo: el primer vencimiento que todavia no paso. */
+      const ahora = new Date().toISOString();
+      const proximo = abiertos.filter((t) => t.venceEn && t.venceEn >= ahora).sort((a, b) => a.venceEn.localeCompare(b.venceEn))[0] ?? null;
+      vistas.push(vistaAula(aula, {
+        alumnos: alumnosDelAula(aula).length,
+        trabajosAbiertos: abiertos.length,
+        publicaciones: publicaciones.length,
+        evaluaciones: evaluaciones.length,
+        /* Entregas sin nota todavia. */
+        paraCorregir: notas.filter((n) => (n.estado === "entregado" || n.estado === "tarde") && (n.nota === null || n.nota === undefined)).length,
+        proximo: proximo ? { titulo: proximo.titulo, venceEn: proximo.venceEn } : null
+      }));
+    }
+    return { statusCode: 200, body: { data: vistas, cursosParaPrueba: cursosParaPrueba(user), almacenamiento: repositorio.motor } };
+  },
+
+  async crearAulaDePrueba(user, body) {
+    const errores = [];
+    const anio = entero(body?.anio ?? body?.curso, { campo: "anio", min: 1, max: 7 }, errores);
+    const division = soloDigitos(body?.division);
+    const materia = texto(body?.materia, { campo: "materia", max: 120, obligatorio: true }, errores);
+    if (anio && !buscarDivision(anio, division)) errores.push({ field: "division", message: `La división ${division || "(vacía)"} no existe en ${anio}° año.` });
+    else if (anio && !cursosParaPrueba(user).some((c) => c.anio === anio && c.division === division)) errores.push({ field: "division", message: `${anio}° ${division} no es uno de tus cursos. Elegí un curso que tengas asignado.` });
+    cortarSiHayErrores(errores);
+    const aula = await repositorio.crear("aulas", {
+      docenteEmail: emailDe(user), catedraId: null, anio, division, grupoTaller: null, materia,
+      tipo: esMateriaDeTaller(anio, materia) ? "taller" : "aula", dePrueba: true
+    });
+    return { statusCode: 201, body: { data: vistaAula(aula, { alumnos: alumnosDelAula(aula).length }) } };
+  },
+
+  async detalle(user, aulaId) {
+    const aula = await aulaPropia(user, aulaId);
+    const alumnos = alumnosDelAula(aula);
+    return { statusCode: 200, body: { data: vistaAula(aula, { alumnos: alumnos.length, docente: user.displayName ?? user.email }) } };
+  },
+
+  async personas(user, aulaId) {
+    const aula = await aulaPropia(user, aulaId);
+    const alumnos = alumnosDelAula(aula);
+    const [actividades, notas] = await Promise.all([actividadesConNota(aula), repositorio.listar("notas", { aulaId: aula.id })]);
+    const cerradas = actividades.filter((a) => a.estado === "cerrado" || a.estado === "cerrada").length;
+    const data = alumnos.map((alumno) => {
+      const propias = notas.filter((n) => n.alumnoId === alumno.id);
+      const promedio = promedioDe(alumno.id, actividades, notas);
+      return {
+        ...alumno,
+        entregas: propias.filter((n) => n.estado !== "sin_entregar").length,
+        sinEntregar: propias.filter((n) => n.estado === "sin_entregar").length,
+        actividades: actividades.length,
+        promedio,
+        valoracion: valoracion(promedio),
+        enRiesgo: (promedio !== null && promedio < 6) || propias.filter((n) => n.estado === "sin_entregar").length >= 2
+      };
+    });
+    return { statusCode: 200, body: { data, actividadesCerradas: cerradas } };
+  },
+
+  /* ---- Muro ---- */
+  async muro(user, aulaId) {
+    const aula = await aulaPropia(user, aulaId);
+    const publicaciones = await repositorio.listar("publicaciones", { aulaId: aula.id });
+    const opciones = await repositorio.listar("opcionesPublicacion", { publicacionId: publicaciones.filter((p) => p.tipo === "pregunta").map((p) => p.id) }, { orden: "orden" });
+    const data = publicaciones
+      .map((p) => ({ ...p, id: String(p.id), opciones: opciones.filter((o) => o.publicacionId === p.id).map((o) => o.texto) }))
+      .sort((a, b) => Number(b.fijada) - Number(a.fijada) || String(b.creadoEn).localeCompare(String(a.creadoEn)));
+    return { statusCode: 200, body: { data } };
+  },
+
+  async publicar(user, aulaId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    const errores = [];
+    const tipo = enLista(body?.tipo, TIPOS_PUBLICACION, "tipo", errores, { porDefecto: "anuncio" });
+    const titulo = texto(body?.titulo, { campo: "titulo", max: 200 }, errores);
+    const cuerpo = texto(body?.texto, { campo: "texto", max: 4000, obligatorio: true }, errores);
+    const link = enlace(body?.enlace, errores);
+    const opciones = tipo === "pregunta" ? (Array.isArray(body?.opciones) ? body.opciones : []).map((o) => String(o ?? "").trim()).filter(Boolean) : [];
+    if (tipo === "pregunta" && (opciones.length < 2 || opciones.length > 6)) errores.push({ field: "opciones", message: "Una pregunta rápida lleva de 2 a 6 opciones." });
+    if (opciones.some((o) => o.length > 200)) errores.push({ field: "opciones", message: "Cada opción puede tener hasta 200 caracteres." });
+    cortarSiHayErrores(errores);
+    const publicacion = await repositorio.crear("publicaciones", { aulaId: aula.id, tipo, titulo, texto: cuerpo, enlace: link, fijada: Boolean(body?.fijada), autorEmail: emailDe(user) });
+    for (const [orden, textoOpcion] of opciones.entries()) {
+      await repositorio.crear("opcionesPublicacion", { publicacionId: publicacion.id, orden, texto: textoOpcion });
+    }
+    return { statusCode: 201, body: { data: { ...publicacion, id: String(publicacion.id), opciones } } };
+  },
+
+  async editarPublicacion(user, aulaId, publicacionId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    await propiaDeAula("publicaciones", publicacionId, aula);
+    const cambios = {};
+    if (body?.fijada !== undefined) cambios.fijada = Boolean(body.fijada);
+    const actualizada = await repositorio.actualizar("publicaciones", publicacionId, cambios);
+    return { statusCode: 200, body: { data: { ...actualizada, id: String(actualizada.id) } } };
+  },
+
+  async borrarPublicacion(user, aulaId, publicacionId) {
+    const aula = await aulaPropia(user, aulaId);
+    await propiaDeAula("publicaciones", publicacionId, aula);
+    await repositorio.borrar("publicaciones", publicacionId);
+    return { statusCode: 200, body: { data: { id: String(publicacionId), eliminada: true } } };
+  },
+
+  /* ---- Trabajos ---- */
+  async trabajos(user, aulaId) {
+    const aula = await aulaPropia(user, aulaId);
+    const [trabajos, notas] = await Promise.all([repositorio.listar("trabajos", { aulaId: aula.id }), repositorio.listar("notas", { aulaId: aula.id, actividadTipo: "trabajo" })]);
+    const total = alumnosDelAula(aula).length;
+    const data = trabajos.map((t) => {
+      const propias = notas.filter((n) => Number(n.actividadId) === t.id);
+      return {
+        ...t,
+        id: String(t.id),
+        alumnos: total,
+        entregados: propias.filter((n) => ["entregado", "corregido"].includes(n.estado)).length,
+        tarde: propias.filter((n) => n.estado === "tarde").length,
+        sinEntregar: propias.filter((n) => n.estado === "sin_entregar").length,
+        corregidos: propias.filter((n) => n.nota !== null && n.nota !== undefined).length
+      };
+    }).sort((a, b) => String(a.unidad ?? "").localeCompare(String(b.unidad ?? ""), "es") || String(b.creadoEn).localeCompare(String(a.creadoEn)));
+    return { statusCode: 200, body: { data } };
+  },
+
+  async crearTrabajo(user, aulaId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    const errores = [];
+    const datos = {
+      aulaId: aula.id,
+      unidad: texto(body?.unidad, { campo: "unidad", max: 120 }, errores),
+      titulo: texto(body?.titulo, { campo: "titulo", max: 200, obligatorio: true }, errores),
+      consigna: texto(body?.consigna, { campo: "consigna", max: 4000, obligatorio: true }, errores),
+      enlace: enlace(body?.enlace, errores),
+      venceEn: fecha(body?.venceEn, "venceEn", errores),
+      conNota: body?.conNota === undefined ? true : Boolean(body.conNota),
+      cuentaPara: enLista(body?.cuentaPara, CUENTA_PARA, "cuentaPara", errores, { porDefecto: "2c" }),
+      peso: entero(body?.peso, { campo: "peso", min: 1, max: 100 }, errores) ?? 1,
+      estado: "publicado"
+    };
+    cortarSiHayErrores(errores);
+    const trabajo = await repositorio.crear("trabajos", datos);
+    return { statusCode: 201, body: { data: { ...trabajo, id: String(trabajo.id) } } };
+  },
+
+  async editarTrabajo(user, aulaId, trabajoId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    await propiaDeAula("trabajos", trabajoId, aula);
+    const errores = [];
+    const cambios = {
+      estado: enLista(body?.estado, ESTADOS_TRABAJO, "estado", errores, { porDefecto: undefined }) ?? undefined,
+      titulo: body?.titulo !== undefined ? texto(body.titulo, { campo: "titulo", max: 200, obligatorio: true }, errores) : undefined,
+      venceEn: body?.venceEn !== undefined ? fecha(body.venceEn, "venceEn", errores) : undefined
+    };
+    cortarSiHayErrores(errores);
+    const actualizado = await repositorio.actualizar("trabajos", trabajoId, cambios);
+    return { statusCode: 200, body: { data: { ...actualizado, id: String(actualizado.id) } } };
+  },
+
+  async borrarTrabajo(user, aulaId, trabajoId) {
+    const aula = await aulaPropia(user, aulaId);
+    await propiaDeAula("trabajos", trabajoId, aula);
+    await repositorio.borrar("trabajos", trabajoId);
+    return { statusCode: 200, body: { data: { id: String(trabajoId), eliminado: true } } };
+  },
+
+  /* ---- Evaluaciones ---- */
+  async evaluaciones(user, aulaId) {
+    const aula = await aulaPropia(user, aulaId);
+    const [evaluaciones, notas] = await Promise.all([repositorio.listar("evaluaciones", { aulaId: aula.id }), repositorio.listar("notas", { aulaId: aula.id, actividadTipo: "evaluacion" })]);
+    const preguntas = await repositorio.listar("preguntas", { evaluacionId: evaluaciones.map((e) => e.id) });
+    const data = evaluaciones.map((e) => {
+      const propias = notas.filter((n) => Number(n.actividadId) === e.id && n.nota !== null && n.nota !== undefined).map((n) => Number(n.nota));
+      const distribucion = Array.from({ length: 10 }, (_, i) => propias.filter((nota) => Math.round(nota) === i + 1).length);
+      return {
+        ...e,
+        id: String(e.id),
+        preguntas: preguntas.filter((p) => p.evaluacionId === e.id).length,
+        puntos: preguntas.filter((p) => p.evaluacionId === e.id).reduce((s, p) => s + Number(p.puntos), 0),
+        calificados: propias.length,
+        promedio: propias.length ? Math.round((propias.reduce((s, n) => s + n, 0) / propias.length) * 10) / 10 : null,
+        aprobados: propias.filter((n) => n >= 7).length,
+        distribucion
+      };
+    }).sort((a, b) => String(b.fecha ?? "").localeCompare(String(a.fecha ?? "")));
+    return { statusCode: 200, body: { data } };
+  },
+
+  async crearEvaluacion(user, aulaId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    const errores = [];
+    const datos = {
+      aulaId: aula.id,
+      titulo: texto(body?.titulo, { campo: "titulo", max: 200, obligatorio: true }, errores),
+      modalidad: enLista(body?.modalidad, MODALIDADES, "modalidad", errores, { porDefecto: "en_linea" }),
+      fecha: fecha(body?.fecha, "fecha", errores),
+      duracionMin: entero(body?.duracionMin, { campo: "duracionMin", min: 5, max: 240 }, errores),
+      cuentaPara: enLista(body?.cuentaPara, CUENTA_PARA, "cuentaPara", errores, { porDefecto: "2c" }),
+      peso: entero(body?.peso, { campo: "peso", min: 1, max: 100 }, errores) ?? 1,
+      estado: "programada"
+    };
+    const preguntas = Array.isArray(body?.preguntas) ? body.preguntas : [];
+    if (datos.modalidad === "en_linea" && preguntas.length === 0) errores.push({ field: "preguntas", message: "Una evaluación en línea necesita al menos una pregunta." });
+    if (preguntas.length > 60) errores.push({ field: "preguntas", message: "Hasta 60 preguntas por evaluación." });
+    const limpias = preguntas.map((p, i) => {
+      const campo = `preguntas[${i}]`;
+      const tipo = enLista(p?.tipo, TIPOS_PREGUNTA, `${campo}.tipo`, errores, { porDefecto: "opcion" });
+      const enunciado = texto(p?.enunciado, { campo: `${campo}.enunciado`, max: 2000, obligatorio: true }, errores);
+      const puntos = entero(p?.puntos, { campo: `${campo}.puntos`, min: 1, max: 100 }, errores) ?? 1;
+      let opciones = [];
+      if (tipo === "vf") opciones = [{ texto: "Verdadero", correcta: p?.respuesta !== false }, { texto: "Falso", correcta: p?.respuesta === false }];
+      if (tipo === "opcion") {
+        opciones = (Array.isArray(p?.opciones) ? p.opciones : []).map((o) => ({ texto: String(o?.texto ?? "").trim(), correcta: Boolean(o?.correcta) })).filter((o) => o.texto);
+        if (opciones.length < 2) errores.push({ field: `${campo}.opciones`, message: "Una pregunta de opción múltiple lleva al menos 2 opciones." });
+        if (!opciones.some((o) => o.correcta)) errores.push({ field: `${campo}.opciones`, message: "Marcá cuál es la opción correcta." });
+      }
+      return { tipo, enunciado, puntos, opciones };
+    });
+    cortarSiHayErrores(errores);
+    const evaluacion = await repositorio.crear("evaluaciones", datos);
+    for (const [orden, pregunta] of limpias.entries()) {
+      const creada = await repositorio.crear("preguntas", { evaluacionId: evaluacion.id, orden, tipo: pregunta.tipo, enunciado: pregunta.enunciado, puntos: pregunta.puntos });
+      for (const [ordenOpcion, opcion] of pregunta.opciones.entries()) {
+        await repositorio.crear("opciones", { preguntaId: creada.id, orden: ordenOpcion, texto: opcion.texto, correcta: opcion.correcta });
+      }
+    }
+    return { statusCode: 201, body: { data: { ...evaluacion, id: String(evaluacion.id), preguntas: limpias.length } } };
+  },
+
+  async detalleEvaluacion(user, aulaId, evaluacionId) {
+    const aula = await aulaPropia(user, aulaId);
+    const evaluacion = await propiaDeAula("evaluaciones", evaluacionId, aula);
+    const preguntas = await repositorio.listar("preguntas", { evaluacionId: evaluacion.id }, { orden: "orden" });
+    const opciones = await repositorio.listar("opciones", { preguntaId: preguntas.map((p) => p.id) }, { orden: "orden" });
+    return {
+      statusCode: 200,
+      body: { data: { ...evaluacion, id: String(evaluacion.id), preguntas: preguntas.map((p) => ({ ...p, id: String(p.id), opciones: opciones.filter((o) => o.preguntaId === p.id).map((o) => ({ texto: o.texto, correcta: Boolean(o.correcta) })) })) } }
+    };
+  },
+
+  async editarEvaluacion(user, aulaId, evaluacionId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    await propiaDeAula("evaluaciones", evaluacionId, aula);
+    const errores = [];
+    const estado = enLista(body?.estado, ESTADOS_EVALUACION, "estado", errores);
+    cortarSiHayErrores(errores);
+    const actualizada = await repositorio.actualizar("evaluaciones", evaluacionId, { estado: estado ?? undefined });
+    return { statusCode: 200, body: { data: { ...actualizada, id: String(actualizada.id) } } };
+  },
+
+  async borrarEvaluacion(user, aulaId, evaluacionId) {
+    const aula = await aulaPropia(user, aulaId);
+    await propiaDeAula("evaluaciones", evaluacionId, aula);
+    await repositorio.borrar("evaluaciones", evaluacionId);
+    return { statusCode: 200, body: { data: { id: String(evaluacionId), eliminada: true } } };
+  },
+
+  /* ---- Calificaciones ---- */
+  async calificaciones(user, aulaId) {
+    const aula = await aulaPropia(user, aulaId);
+    const alumnos = alumnosDelAula(aula);
+    const [actividades, notas] = await Promise.all([actividadesConNota(aula), repositorio.listar("notas", { aulaId: aula.id })]);
+    const filas = alumnos.map((alumno) => {
+      const promedio = promedioDe(alumno.id, actividades, notas);
+      return {
+        alumno,
+        notas: Object.fromEntries(actividades.map((a) => {
+          const registro = notas.find((n) => n.alumnoId === alumno.id && n.actividadTipo === a.tipo && Number(n.actividadId) === a.id);
+          return [`${a.tipo}-${a.id}`, registro ? { estado: registro.estado, nota: registro.nota === null || registro.nota === undefined ? null : Number(registro.nota), devolucion: registro.devolucion ?? null } : null];
+        })),
+        promedio,
+        valoracion: valoracion(promedio)
+      };
+    });
+    return { statusCode: 200, body: { data: { actividades: actividades.map((a) => ({ ...a, id: String(a.id), clave: `${a.tipo}-${a.id}` })), filas } } };
+  },
+
+  async guardarNota(user, aulaId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    const errores = [];
+    const alumnoId = String(body?.alumnoId ?? "");
+    if (!alumnosDelAula(aula).some((a) => a.id === alumnoId)) errores.push({ field: "alumnoId", message: "El alumno no es de esta aula." });
+    const actividadTipo = enLista(body?.actividadTipo, ["trabajo", "evaluacion"], "actividadTipo", errores);
+    const actividadId = Number(body?.actividadId);
+    const estado = enLista(body?.estado, ESTADOS_NOTA, "estado", errores, { porDefecto: "corregido" });
+    let nota = null;
+    if (body?.nota !== undefined && body?.nota !== null && body?.nota !== "") {
+      nota = Number(String(body.nota).replace(",", "."));
+      if (!Number.isFinite(nota) || nota < 1 || nota > 10) errores.push({ field: "nota", message: "La nota va de 1 a 10." });
+    }
+    const devolucion = texto(body?.devolucion, { campo: "devolucion", max: 2000 }, errores);
+    cortarSiHayErrores(errores);
+    const entidad = actividadTipo === "trabajo" ? "trabajos" : "evaluaciones";
+    await propiaDeAula(entidad, actividadId, aula);
+    const [existente] = await repositorio.listar("notas", { aulaId: aula.id, alumnoId, actividadTipo, actividadId });
+    const campos = { estado: estado === "sin_entregar" ? "sin_entregar" : nota !== null ? "corregido" : estado, nota: estado === "sin_entregar" ? null : nota, devolucion };
+    const registro = existente
+      ? await repositorio.actualizar("notas", existente.id, campos)
+      : await repositorio.crear("notas", { aulaId: aula.id, alumnoId, actividadTipo, actividadId, ...campos });
+    return { statusCode: 200, body: { data: { ...registro, id: String(registro.id), valoracion: valoracion(registro.nota) } } };
+  },
+
+  async estado() {
+    return { statusCode: 200, body: { data: await repositorio.estado() } };
+  }
+};
+
+export default aulaService;
