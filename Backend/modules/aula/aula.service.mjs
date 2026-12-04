@@ -169,11 +169,24 @@ async function sincronizarAulas(user) {
   const actuales = await repositorio.listar("aulas", { docenteEmail: email });
   /* catedra_id es texto en la tabla: se compara como texto para no duplicar aulas. */
   const porCatedra = new Map(actuales.filter((aula) => aula.catedraId).map((aula) => [String(aula.catedraId), aula]));
+  const mismaMateria = (aula, anio, division, materia, grupoTaller) =>
+    Number(aula.anio) === anio && String(aula.division) === division && String(aula.materia).trim().toLowerCase() === materia.toLowerCase() && (aula.grupoTaller ?? null) === (grupoTaller ?? null);
   for (const catedra of catedrasDelDocente(user)) {
     if (porCatedra.has(String(catedra.id))) continue;
     const materia = String(catedra.materia ?? "Materia").trim();
     const anio = Number(String(catedra.anio ?? "").replace(/\D/g, ""));
     if (!Number.isInteger(anio) || anio < 1 || anio > 7) continue;
+    /* Si Direccion rearmo la grilla y la catedra cambio de id, el aula que ya existe (con todo lo publicado)
+       se reengancha a la catedra nueva en vez de crear otra vacia al lado. */
+    const division = soloDigitos(catedra.numDivision ?? catedra.division);
+    const vigentes = new Set(catedrasDelDocente(user).map((c) => String(c.id)));
+    const existente = actuales.find((aula) => mismaMateria(aula, anio, division, materia, catedra.grupoTaller) && !vigentes.has(String(aula.catedraId ?? "")));
+    if (existente) {
+      await repositorio.actualizar("aulas", existente.id, { catedraId: String(catedra.id), dePrueba: false });
+      existente.catedraId = String(catedra.id);
+      porCatedra.set(String(catedra.id), existente);
+      continue;
+    }
     const creada = await repositorio.crear("aulas", {
       docenteEmail: email,
       catedraId: String(catedra.id),

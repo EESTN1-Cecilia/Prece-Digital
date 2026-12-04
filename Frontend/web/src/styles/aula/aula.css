@@ -623,3 +623,21 @@ label.ap-opcion { grid-template-columns: auto auto; padding: 8px 12px; }
 .ap-riel__alumno:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; }
 .ap-tipo svg { margin-right: 6px; }
 @media (max-width: 640px) { .ap-hoja .ap-portada--grande h1 { font-size: 26px; } .ap-portada--grande { min-height: 170px; padding: 22px 18px; } .ap-portadas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Vista «Por categorias»: tarjetas compactas ---------- */
+.ap-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ap-mini { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--ap-linea); border-radius: 14px; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s; }
+.ap-mini:hover { border-color: #c6cbec; box-shadow: 0 6px 18px -10px rgba(34, 42, 76, 0.4); }
+.ap-mini--fijada { background: #fffcf3; }
+.ap-mini__abrir { font: inherit; text-align: left; display: flex; flex-direction: column; flex: 1; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.ap-mini__abrir:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: -3px; }
+.ap-mini__banda { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 12px; font-size: 11.5px; letter-spacing: 0.08em; background: var(--ap-indigo-s); color: var(--ap-indigo); }
+.ap-mini__banda--aviso { background: var(--ap-av-s); color: var(--ap-av); }
+.ap-mini__banda--violeta { background: var(--ap-vi-s); color: var(--ap-vi); }
+.ap-mini__banda--verde { background: var(--ap-ve-s); color: var(--ap-ve); }
+.ap-mini__fijo { margin-left: auto; display: inline-grid; }
+.ap-mini__banda .ap-banda__para { margin-left: auto; }
+.ap-mini__cuerpo { display: grid; gap: 6px; padding: 12px; align-content: start; }
+.ap-mini__cuerpo h3 { margin: 0; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.ap-mini__texto { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.5; color: var(--ap-gris); overflow-wrap: anywhere; }
+.ap-mini__pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; border-top: 1px solid var(--ap-linea2); }

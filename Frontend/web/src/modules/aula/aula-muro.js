@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { h } from "../../layouts/site-layout.js";
 import { LoadingState, ErrorState } from "../../components/common/state-handlers.js";
 import { AulaService } from "./aula-service.js";
-import { TIPOS_PUBLICACION, agruparPorTipo, aplicarOrden, fechaCorta, ordenTrasMover, ordenTrasSoltar, ordenarMuro, textoParaFecha } from "./aula-datos.js";
-import { Aviso, Avatar, Boton, Chip, Icono, mensajeDeError } from "./aula-componentes.js";
+import { TIPOS_PUBLICACION, agruparPorTipo, textoPlano, aplicarOrden, fechaCorta, ordenTrasMover, ordenTrasSoltar, ordenarMuro, textoParaFecha } from "./aula-datos.js";
+import { Aviso, Avatar, Boton, Chip, Icono, Panel, mensajeDeError } from "./aula-componentes.js";
 import { EditorTexto, TextoRico } from "./aula-editor.js";
 import { CampoAdjuntos, ListaArchivos } from "./aula-adjuntos.js";
 import { Encabezado, PanelEncabezado, encabezadoDe, useTrabajosParaEncabezado } from "./aula-encabezado.js";
@@ -192,6 +192,35 @@ function Publicacion({ publicacion, aula, onCambio, soloLectura = false, puedeSu
   );
 }
 
+/* Tarjeta compacta de la vista «Por categorias»: vista previa corta; al tocarla se abre la publicacion entera. */
+function TarjetaCompacta({ publicacion, puedeSubir, puedeBajar, onMover, onAbrir, arrastre }) {
+  const tono = TONO[publicacion.tipo];
+  const tipo = TIPOS_PUBLICACION.find((t) => t.id === publicacion.tipo);
+  const para = textoParaFecha(publicacion.paraFecha);
+  const previa = textoPlano(publicacion.texto);
+  const parar = (accion) => (e) => {
+    e.stopPropagation();
+    accion();
+  };
+  const boton = (titulo, nombre, accion, deshabilitado) => h("button", { type: "button", className: "ap-icono-btn", title: titulo, "aria-label": titulo, disabled: deshabilitado, onClick: parar(accion) }, h(Icono, { nombre }));
+  return h(
+    "article",
+    { className: `ap-mini ap-mini--${tono}${publicacion.fijada ? " ap-mini--fijada" : ""}`, ...(arrastre ?? {}) },
+    h(
+      "button",
+      { type: "button", className: "ap-mini__abrir", onClick: onAbrir, "aria-label": `Abrir ${publicacion.titulo || tipo?.ceja}` },
+      h("span", { className: `ap-mini__banda ap-mini__banda--${tono}` }, h(Icono, { nombre: publicacion.tipo }), h("strong", null, (tipo?.ceja ?? publicacion.tipo).toUpperCase()), publicacion.fijada ? h("span", { className: "ap-mini__fijo" }, h(Icono, { nombre: "pin" })) : null, para ? h("span", { className: "ap-banda__para" }, para) : null),
+      h("span", { className: "ap-mini__cuerpo" }, publicacion.titulo ? h("h3", null, publicacion.titulo) : null, h("span", { className: "ap-mini__texto" }, previa || "Sin texto"))
+    ),
+    h(
+      "footer",
+      { className: "ap-mini__pie" },
+      h("small", { className: "ap-mut" }, fechaCorta(publicacion.creadoEn) ?? "", publicacion.editadoEn ? " · Editado" : ""),
+      h("span", { className: "ap-fila" }, boton("Subir en el muro", "arriba", () => onMover(-1), !puedeSubir), boton("Bajar en el muro", "abajo", () => onMover(1), !puedeBajar))
+    )
+  );
+}
+
 export default function MuroAula({ aula, onCambio, alumno = false, onAlumno }) {
   const [publicaciones, setPublicaciones] = useState(null);
   const [error, setError] = useState(null);
@@ -200,6 +229,7 @@ export default function MuroAula({ aula, onCambio, alumno = false, onAlumno }) {
   const [cerradas, setCerradas] = useState([]);
   const [personalizando, setPersonalizando] = useState(false);
   const [arrastrada, setArrastrada] = useState(null);
+  const [abierta, setAbierta] = useState(null);
   const [aviso, setAviso] = useState(null);
   const encabezado = encabezadoDe(aula);
   const trabajos = useTrabajosParaEncabezado(aula.id, encabezado.mostrar.vencimiento || personalizando);
@@ -234,14 +264,11 @@ export default function MuroAula({ aula, onCambio, alumno = false, onAlumno }) {
   };
   const mover = (id, delta, grupo) => reordenar(ordenTrasMover(publicaciones, grupo, id, delta));
 
-  const tarjeta = (p, grupo) => {
+  const propiedadesDe = (p, grupo) => {
     const indice = grupo.filter((x) => Boolean(x.fijada) === Boolean(p.fijada));
     const posicion = indice.findIndex((x) => x.id === p.id);
-    return h(Publicacion, {
-      key: p.id,
+    return {
       publicacion: p,
-      aula,
-      onCambio: cargar,
       puedeSubir: posicion > 0,
       puedeBajar: posicion < indice.length - 1,
       onMover: (delta) => mover(p.id, delta, grupo),
@@ -252,8 +279,10 @@ export default function MuroAula({ aula, onCambio, alumno = false, onAlumno }) {
         onDragOver: (e) => { if (arrastrada && arrastrada !== p.id) e.preventDefault(); },
         onDrop: (e) => { e.preventDefault(); const origen = arrastrada; setArrastrada(null); if (origen) reordenar(ordenTrasSoltar(publicaciones, grupo, origen, p.id)); }
       }
-    });
+    };
   };
+  const tarjeta = (p, grupo) => h(Publicacion, { key: p.id, aula, onCambio: cargar, ...propiedadesDe(p, grupo) });
+  const mini = (p, grupo) => h(TarjetaCompacta, { key: p.id, onAbrir: () => setAbierta(p.id), ...propiedadesDe(p, grupo) });
 
   const vacio = h("div", { className: "ap-vacio" }, h("strong", null, filtro === "todo" ? "El muro está vacío" : "No hay publicaciones con ese filtro"), h("span", null, filtro === "todo" ? "Escribí un anuncio arriba para empezar. Los alumnos lo ven en la web y en la app." : "Probá con «Todo»."));
 
@@ -272,7 +301,7 @@ export default function MuroAula({ aula, onCambio, alumno = false, onAlumno }) {
           "section",
           { key: tipo.id, className: `ap-seccion ap-seccion--${TONO[tipo.id]}` },
           h("button", { type: "button", className: "ap-seccion__cab", "aria-expanded": !cerrada, onClick: () => setCerradas((c) => (cerrada ? c.filter((x) => x !== tipo.id) : [...c, tipo.id])) }, h(Icono, { nombre: tipo.id }), h("strong", null, TITULO_SECCION[tipo.id]), h("span", { className: "ap-seccion__n" }, items.length), h("span", { className: `ap-seccion__flecha${cerrada ? " is-cerrada" : ""}` }, h(Icono, { nombre: "plegar" }))),
-          cerrada ? null : h("div", { className: "ap-lista" }, items.map((p) => tarjeta(p, items)))
+          cerrada ? null : h("div", { className: "ap-minis" }, items.map((p) => mini(p, items)))
         );
       })
     );
@@ -306,6 +335,9 @@ export default function MuroAula({ aula, onCambio, alumno = false, onAlumno }) {
     ),
     h(Aviso, null, aviso),
     contenido(),
+    abierta && (publicaciones ?? []).some((p) => p.id === abierta)
+      ? h(Panel, { titulo: "Publicación", ceja: aula.materia, onCerrar: () => setAbierta(null) }, h(Publicacion, { publicacion: publicaciones.find((p) => p.id === abierta), aula, onCambio: cargar, soloLectura: alumno, onMover: () => {} }))
+      : null,
     personalizando
       ? h(PanelEncabezado, { aula, encabezado, trabajos, onCerrar: () => setPersonalizando(false), onGuardado: () => { setPersonalizando(false); onCambio?.(); } })
       : null
