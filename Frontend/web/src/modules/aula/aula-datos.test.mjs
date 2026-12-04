@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { armarHoy, diasParaFecha, porcentaje, textoPlano, textoPlazo, resultadoEnUrl, textoDeMotivo, claseArchivo, medidasReducidas, problemaDeArchivo, tamanoLegible, codigoMateria, fechaCorta, formatoNota, iniciales, localAIso, nombreAlumno, problemaDePregunta, promedioColumna, seccionValida, tonoNota, valoracionDe } from "./aula-datos.js";
+import { agruparPorTipo, aplicarOrden, armarHoy, ordenTrasMover, ordenTrasSoltar, ordenarMuro, textoParaFecha, diasParaFecha, porcentaje, textoPlano, textoPlazo, resultadoEnUrl, textoDeMotivo, claseArchivo, medidasReducidas, problemaDeArchivo, tamanoLegible, codigoMateria, fechaCorta, formatoNota, iniciales, localAIso, nombreAlumno, problemaDePregunta, promedioColumna, seccionValida, tonoNota, valoracionDe } from "./aula-datos.js";
 
 test("códigos, iniciales y nombres", () => {
   assert.equal(codigoMateria("Matemática"), "MAT");
@@ -101,4 +101,45 @@ test("bloque Hoy: vigentes, próxima fecha y entregas", () => {
   const sin = armarHoy({ eventos: [], hoy: "2026-12-04" });
   assert.equal(sin.proximo, null);
   assert.equal(sin.importantes, 0);
+});
+
+const muro = [
+  { id: "1", fijada: true, orden: 0, tipo: "anuncio", creadoEn: "2026-12-01" },
+  { id: "2", fijada: false, orden: 0, tipo: "anuncio", creadoEn: "2026-12-02" },
+  { id: "3", fijada: false, orden: 1, tipo: "recordatorio", creadoEn: "2026-12-03" },
+  { id: "4", fijada: false, orden: 2, tipo: "anuncio", creadoEn: "2026-12-04" }
+];
+
+test("orden del muro: fijadas, orden manual y más nuevas", () => {
+  assert.deepEqual(ordenarMuro(muro).map((p) => p.id), ["1", "2", "3", "4"]);
+  const empatadas = ordenarMuro([{ id: "a", orden: 0, creadoEn: "2026-12-01" }, { id: "b", orden: 0, creadoEn: "2026-12-05" }]);
+  assert.deepEqual(empatadas.map((p) => p.id), ["b", "a"]);
+});
+
+test("subir y bajar una publicación con las flechas", () => {
+  assert.deepEqual(ordenTrasMover(muro, muro, "3", -1), ["1", "3", "2", "4"]);
+  assert.deepEqual(ordenTrasMover(muro, muro, "3", 1), ["1", "2", "4", "3"]);
+  assert.equal(ordenTrasMover(muro, muro, "2", -1), null, "no se mezcla con lo fijado");
+  assert.equal(ordenTrasMover(muro, muro, "4", 1), null, "ya es la última");
+  assert.equal(ordenTrasMover(muro, muro, "1", 1), null, "la única fijada no tiene a dónde ir");
+});
+
+test("mover dentro de una vista filtrada conserva el lugar de las demás", () => {
+  const anuncios = muro.filter((p) => p.tipo === "anuncio");
+  assert.deepEqual(ordenTrasMover(muro, anuncios, "4", -1), ["1", "4", "3", "2"]);
+});
+
+test("arrastrar y soltar", () => {
+  assert.deepEqual(ordenTrasSoltar(muro, muro, "4", "2"), ["1", "4", "2", "3"]);
+  assert.deepEqual(ordenTrasSoltar(muro, muro, "2", "4"), ["1", "3", "4", "2"]);
+  assert.equal(ordenTrasSoltar(muro, muro, "2", "2"), null);
+  assert.equal(ordenTrasSoltar(muro, muro, "2", "1"), null, "una fijada no se mezcla con las demás");
+  assert.deepEqual(aplicarOrden(muro, ["4", "3"]).map((p) => p.orden), [0, 0, 1, 0]);
+});
+
+test("vista por categorías y fecha del recordatorio", () => {
+  assert.deepEqual(agruparPorTipo(muro).map((g) => [g.tipo.id, g.items.length]), [["anuncio", 3], ["recordatorio", 1]]);
+  assert.equal(textoParaFecha("2026-12-11"), "Para vie 11/12");
+  assert.equal(textoParaFecha(null), "");
+  assert.equal(textoParaFecha("11/12"), "");
 });

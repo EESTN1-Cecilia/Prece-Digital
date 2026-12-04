@@ -6,7 +6,9 @@ import { pedir } from "../../services/http.js";
      GET    /api/v1/aula/aulas/:aulaId                          detalle
      GET    /api/v1/aula/aulas/:aulaId/personas
      GET|POST /api/v1/aula/aulas/:aulaId/muro                   { tipo, titulo, texto, enlace, fijada, opciones }
-     PATCH|DELETE /api/v1/aula/aulas/:aulaId/muro/:id
+     POST   /api/v1/aula/aulas/:aulaId/muro/orden               { ids } orden manual (de arriba hacia abajo)
+     PATCH|DELETE /api/v1/aula/aulas/:aulaId/muro/:id           editar: { titulo, texto, enlace, paraFecha, fijada }
+     PATCH  /api/v1/aula/aulas/:aulaId/encabezado               { icono, portada, nombre, frase, mostrar }
      GET|POST /api/v1/aula/aulas/:aulaId/trabajos
      PATCH|DELETE /api/v1/aula/aulas/:aulaId/trabajos/:id
      GET|POST /api/v1/aula/aulas/:aulaId/evaluaciones
@@ -34,6 +36,8 @@ export const AulaService = {
 
   muro: (aulaId) => pedir(base(aulaId) + "/muro", { recurso: "el muro" }),
   publicar: (aulaId, datos) => pedir(base(aulaId) + "/muro", json("POST", datos, "la publicación")),
+  ordenarMuro: (aulaId, ids) => pedir(base(aulaId) + "/muro/orden", json("POST", { ids }, "el orden del muro")),
+  editarEncabezado: (aulaId, cambios) => pedir(base(aulaId) + "/encabezado", json("PATCH", cambios, "el encabezado")),
   editarPublicacion: (aulaId, id, cambios) => pedir(`${base(aulaId)}/muro/${encodeURIComponent(id)}`, json("PATCH", cambios, "la publicación")),
   borrarPublicacion: (aulaId, id) => pedir(`${base(aulaId)}/muro/${encodeURIComponent(id)}`, { method: "DELETE", recurso: "la publicación" }),
 

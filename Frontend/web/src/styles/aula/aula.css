@@ -506,3 +506,71 @@ label.ap-opcion { grid-template-columns: auto auto; padding: 8px 12px; }
 .ap-btn--peligro { background: var(--ap-al); border-color: var(--ap-al); color: #fff; }
 .ap-drive__aviso-lista { margin: 10px 0 0; padding-left: 18px; color: #344054; font-size: 13px; line-height: 1.5; }
 .ap-drive__acciones-dialogo { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Muro: encabezado, orden, categorias y vista del alumno ---------- */
+
+.ap-portada { display: flex; align-items: center; gap: 18px; padding: 22px 24px; border-radius: 18px; color: #fff; background: linear-gradient(120deg, #222a4c, #404d94); overflow: hidden; position: relative; }
+.ap-portada--prece { background: linear-gradient(120deg, #222a4c 0%, #404d94 70%, #5a6cb8 100%); }
+.ap-portada--celeste { background: linear-gradient(120deg, #404d94 0%, #6aa6c8 60%, #8dc5dc 100%); }
+.ap-portada--marino { background: linear-gradient(135deg, #141a35, #222a4c 60%, #2d3768); }
+.ap-portada--ondas { background: radial-gradient(circle at 85% 120%, rgba(141, 197, 220, 0.55) 0 28%, transparent 29%), radial-gradient(circle at 100% 130%, rgba(141, 197, 220, 0.3) 0 45%, transparent 46%), linear-gradient(120deg, #222a4c, #404d94); }
+.ap-portada--puntos { background: radial-gradient(rgba(141, 197, 220, 0.35) 1.5px, transparent 1.6px) 0 0 / 16px 16px, linear-gradient(120deg, #222a4c, #404d94); }
+.ap-portada--aurora { background: radial-gradient(ellipse at 20% 0%, rgba(141, 197, 220, 0.6), transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(64, 77, 148, 0.9), transparent 60%), linear-gradient(120deg, #222a4c, #404d94); }
+.ap-portada__icono { flex: none; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 18px; background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28); color: #fff; }
+.ap-portada__texto { min-width: 0; display: grid; gap: 4px; }
+.ap-hoja .ap-portada h1 { margin: 0; color: #fff; font-size: 26px; overflow-wrap: anywhere; }
+.ap-portada__frase { margin: 0; color: #dce9f3; font-size: 14.5px; }
+.ap-portada__datos { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.ap-portada__datos li { padding: 4px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.24); font-size: 12.5px; font-weight: 600; color: #fff; }
+
+.ap-herramientas { justify-content: flex-end; flex-wrap: wrap; }
+.ap-barra-muro { justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+.ap-portadas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ap-portadas__op { height: 54px; border-radius: 12px; border: 2px solid transparent; color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; display: grid; place-items: end start; padding: 6px 9px; }
+.ap-portadas__op.is-on { border-color: var(--ap-celeste); box-shadow: 0 0 0 2px #fff inset; }
+.ap-portadas__op:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; }
+.ap-iconos { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin-top: 8px; max-height: 190px; overflow: auto; padding: 2px; }
+.ap-iconos button { height: 44px; display: grid; place-items: center; border-radius: 11px; border: 1px solid var(--ap-linea); background: #fff; color: var(--ap-navy); cursor: pointer; }
+.ap-iconos button:hover { background: var(--ap-celeste-s); }
+.ap-iconos button.is-on { background: var(--ap-indigo); border-color: var(--ap-indigo); color: #fff; }
+.ap-iconos button:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; }
+.ap-interruptores { display: grid; gap: 8px; }
+
+.ap-para { display: grid; gap: 4px; max-width: 240px; font-size: 12.5px; font-weight: 700; color: #344054; }
+.ap-edicion { display: grid; gap: 10px; }
+.ap-edicion__pie { justify-content: flex-end; }
+
+.ap-banda { display: flex; align-items: center; gap: 8px; margin: -16px -16px 2px; padding: 8px 16px; border-radius: 12px 12px 0 0; font-size: 12.5px; letter-spacing: 0.08em; }
+.ap-banda strong { font-size: 13px; letter-spacing: 0.1em; }
+.ap-banda--anuncio { background: var(--ap-indigo-s); color: var(--ap-indigo); border-bottom: 2px solid #c6cbec; }
+.ap-banda--recordatorio { background: var(--ap-av-s); color: var(--ap-av); border-bottom: 2px solid #f1d9a8; }
+.ap-banda__para { margin-left: auto; padding: 2px 10px; border-radius: 999px; background: #fff; border: 1px solid #f1d9a8; font-size: 12px; font-weight: 800; letter-spacing: 0; }
+.ap-post--t-anuncio { border-left-color: var(--ap-indigo); }
+.ap-post--t-recordatorio { border-left-color: #f4b740; }
+.ap-agarre { display: inline-grid; place-items: center; width: 22px; color: var(--ap-gris2); cursor: grab; }
+.ap-post[draggable="true"]:active .ap-agarre { cursor: grabbing; }
+.ap-icono-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.ap-secciones { display: grid; gap: 16px; }
+.ap-seccion { display: grid; gap: 10px; }
+.ap-seccion__cab { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--ap-linea); background: #fff; font: inherit; color: var(--ap-navy); cursor: pointer; text-align: left; }
+.ap-seccion__cab:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; }
+.ap-seccion--indigo .ap-seccion__cab { background: var(--ap-indigo-s); }
+.ap-seccion--aviso .ap-seccion__cab { background: var(--ap-av-s); color: var(--ap-av); }
+.ap-seccion--violeta .ap-seccion__cab { background: var(--ap-vi-s); color: var(--ap-vi); }
+.ap-seccion--verde .ap-seccion__cab { background: var(--ap-ve-s); color: var(--ap-ve); }
+.ap-seccion__n { margin-left: 4px; min-width: 24px; padding: 1px 8px; border-radius: 999px; background: #fff; border: 1px solid var(--ap-linea); font-size: 12px; font-weight: 800; text-align: center; }
+.ap-seccion__flecha { margin-left: auto; display: inline-grid; transition: transform 0.15s; }
+.ap-seccion__flecha.is-cerrada { transform: rotate(-90deg); }
+
+.ap-hoja--alumno { border: 2px dashed var(--ap-celeste); background: #fbfdfe; }
+.ap-cinta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-radius: 10px; background: var(--ap-celeste-s); border: 1px solid #bfdfeb; color: var(--ap-navy); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; }
+
+@media (max-width: 640px) {
+  .ap-portada { padding: 16px; gap: 12px; }
+  .ap-portada__icono { width: 48px; height: 48px; }
+  .ap-hoja .ap-portada h1 { font-size: 21px; }
+  .ap-portadas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .ap-seccion__flecha { transition: none; } }

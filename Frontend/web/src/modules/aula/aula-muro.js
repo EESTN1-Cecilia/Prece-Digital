@@ -2,13 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { h } from "../../layouts/site-layout.js";
 import { LoadingState, ErrorState } from "../../components/common/state-handlers.js";
 import { AulaService } from "./aula-service.js";
-import { TIPOS_PUBLICACION, fechaCorta } from "./aula-datos.js";
+import { TIPOS_PUBLICACION, agruparPorTipo, aplicarOrden, fechaCorta, ordenTrasMover, ordenTrasSoltar, ordenarMuro, textoParaFecha } from "./aula-datos.js";
 import { Aviso, Avatar, Boton, Chip, Icono, mensajeDeError } from "./aula-componentes.js";
 import { EditorTexto, TextoRico } from "./aula-editor.js";
 import { CampoAdjuntos, ListaArchivos } from "./aula-adjuntos.js";
+import { Encabezado, PanelEncabezado, encabezadoDe, useTrabajosParaEncabezado } from "./aula-encabezado.js";
 
 const TONO = { anuncio: "indigo", recordatorio: "aviso", pregunta: "violeta", material: "verde" };
-const VACIO = { tipo: "anuncio", titulo: "", texto: "", enlace: "", fijada: false, opciones: ["", ""] };
+const TITULO_SECCION = { anuncio: "Anuncios", recordatorio: "Recordatorios", pregunta: "Preguntas", material: "Material" };
+const VACIO = { tipo: "anuncio", titulo: "", texto: "", enlace: "", paraFecha: "", fijada: false, opciones: ["", ""] };
 
 function Redactor({ aula, onPublicada }) {
   const [datos, setDatos] = useState(VACIO);
@@ -24,6 +26,7 @@ function Redactor({ aula, onPublicada }) {
     setError(null);
     try {
       const cuerpo = { tipo: datos.tipo, titulo: datos.titulo, texto: datos.texto, enlace: datos.enlace || null, fijada: datos.fijada, archivoIds: archivos.filter((a) => a.estado === "listo").map((a) => a.id) };
+      if (datos.tipo === "recordatorio" && datos.paraFecha) cuerpo.paraFecha = datos.paraFecha;
       if (datos.tipo === "pregunta") cuerpo.opciones = datos.opciones.filter((o) => o.trim());
       await AulaService.publicar(aula.id, cuerpo);
       setDatos(VACIO);
@@ -49,6 +52,9 @@ function Redactor({ aula, onPublicada }) {
         { className: "ap-redactor__campos" },
         h("input", { className: "ap-entrada", placeholder: "Título (opcional)", "aria-label": "Título", value: datos.titulo, maxLength: 200, onChange: (e) => poner("titulo", e.target.value) }),
         h(EditorTexto, { key: version, etiqueta: "Texto de la publicación", placeholder: `Escribí algo para ${aula.curso}…`, alto: 120, onCambio: (html) => poner("texto", html) }),
+        datos.tipo === "recordatorio"
+          ? h("label", { className: "ap-para" }, h("span", null, "Para el día (opcional)"), h("input", { className: "ap-entrada", type: "date", value: datos.paraFecha, onChange: (e) => poner("paraFecha", e.target.value) }))
+          : null,
         datos.tipo === "pregunta"
           ? h(
               "div",
@@ -90,9 +96,42 @@ function Redactor({ aula, onPublicada }) {
   );
 }
 
-function Publicacion({ publicacion, aula, onCambio }) {
+/* Editor de una publicacion ya hecha: mismo editor, con los datos cargados. */
+function EdicionPublicacion({ publicacion, aula, onGuardada, onCancelar }) {
+  const [datos, setDatos] = useState({ titulo: publicacion.titulo ?? "", texto: publicacion.texto, enlace: publicacion.enlace ?? "", paraFecha: publicacion.paraFecha ?? "" });
   const [error, setError] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const poner = (campo, valor) => setDatos((d) => ({ ...d, [campo]: valor }));
+  const guardar = async () => {
+    setGuardando(true);
+    setError(null);
+    try {
+      const cambios = { titulo: datos.titulo, texto: datos.texto, enlace: datos.enlace || null };
+      if (publicacion.tipo === "recordatorio") cambios.paraFecha = datos.paraFecha || null;
+      await AulaService.editarPublicacion(aula.id, publicacion.id, cambios);
+      onGuardada();
+    } catch (err) {
+      setError(mensajeDeError(err));
+      setGuardando(false);
+    }
+  };
+  return h(
+    "div",
+    { className: "ap-edicion" },
+    h("input", { className: "ap-entrada", placeholder: "Título (opcional)", "aria-label": "Título", value: datos.titulo, maxLength: 200, onChange: (e) => poner("titulo", e.target.value) }),
+    h(EditorTexto, { etiqueta: "Texto de la publicación", valorInicial: publicacion.texto, alto: 120, onCambio: (html) => poner("texto", html) }),
+    publicacion.tipo === "recordatorio" ? h("label", { className: "ap-para" }, h("span", null, "Para el día (opcional)"), h("input", { className: "ap-entrada", type: "date", value: datos.paraFecha, onChange: (e) => poner("paraFecha", e.target.value) })) : null,
+    h("input", { className: "ap-entrada", type: "url", placeholder: "Enlace (opcional)", "aria-label": "Enlace", value: datos.enlace, onChange: (e) => poner("enlace", e.target.value) }),
+    h(Aviso, null, error),
+    h("div", { className: "ap-fila ap-edicion__pie" }, h(Boton, { onClick: onCancelar }, "Cancelar"), h(Boton, { tono: "primario", onClick: guardar, disabled: guardando || !datos.texto }, guardando ? "Guardando…" : "Guardar cambios"))
+  );
+}
+
+function Publicacion({ publicacion, aula, onCambio, soloLectura = false, puedeSubir = false, puedeBajar = false, onMover, arrastre }) {
+  const [error, setError] = useState(null);
+  const [editando, setEditando] = useState(false);
   const tipo = TIPOS_PUBLICACION.find((t) => t.id === publicacion.tipo);
+  const tono = TONO[publicacion.tipo];
 
   const fijar = async () => {
     try {
@@ -111,41 +150,65 @@ function Publicacion({ publicacion, aula, onCambio }) {
       setError(mensajeDeError(err));
     }
   };
+  const para = textoParaFecha(publicacion.paraFecha);
+  const boton = (props, nombre) => h("button", { type: "button", className: `ap-icono-btn${props.peligro ? " ap-icono-btn--peligro" : ""}`, onClick: props.onClick, disabled: props.disabled, title: props.titulo, "aria-label": props.titulo }, h(Icono, { nombre }));
 
   return h(
     "article",
-    { className: `ap-card ap-post ap-post--${TONO[publicacion.tipo]}${publicacion.fijada ? " ap-post--fijada" : ""}` },
+    { className: `ap-card ap-post ap-post--${tono} ap-post--t-${publicacion.tipo}${publicacion.fijada ? " ap-post--fijada" : ""}`, ...(arrastre ?? {}) },
+    publicacion.tipo === "anuncio" || publicacion.tipo === "recordatorio"
+      ? h("div", { className: `ap-banda ap-banda--${publicacion.tipo}` }, h(Icono, { nombre: publicacion.tipo }), h("strong", null, publicacion.tipo === "anuncio" ? "ANUNCIO" : "RECORDATORIO"), para ? h("span", { className: "ap-banda__para" }, para) : null)
+      : null,
     h(
       "header",
       { className: "ap-entre" },
-      h("div", { className: "ap-fila" }, h(Avatar, { texto: aula.docente }), h("div", null, h("b", null, aula.docente), h("small", { className: "ap-mut" }, fechaCorta(publicacion.creadoEn) ?? ""))),
+      h("div", { className: "ap-fila" }, soloLectura ? null : h("span", { className: "ap-agarre", title: "Arrastrá para reordenar", "aria-hidden": "true" }, h(Icono, { nombre: "agarre" })), h(Avatar, { texto: aula.docente }), h("div", null, h("b", null, aula.docente), h("small", { className: "ap-mut" }, fechaCorta(publicacion.creadoEn) ?? "", publicacion.editadoEn ? ` · Editado ${fechaCorta(publicacion.editadoEn)}` : ""))),
       h(
         "div",
         { className: "ap-fila" },
         publicacion.fijada ? h(Chip, { tono: "aviso" }, "Fijado") : null,
-        h(Chip, { tono: TONO[publicacion.tipo] }, tipo?.ceja ?? publicacion.tipo),
-        h("button", { type: "button", className: "ap-icono-btn", onClick: fijar, title: publicacion.fijada ? "Desfijar" : "Fijar arriba", "aria-label": publicacion.fijada ? "Desfijar" : "Fijar arriba" }, h(Icono, { nombre: "pin" })),
-        h("button", { type: "button", className: "ap-icono-btn ap-icono-btn--peligro", onClick: borrar, title: "Borrar publicación", "aria-label": "Borrar publicación" }, h(Icono, { nombre: "borrar" }))
+        publicacion.tipo === "pregunta" || publicacion.tipo === "material" ? h(Chip, { tono }, tipo?.ceja ?? publicacion.tipo) : null,
+        soloLectura
+          ? null
+          : [
+              boton({ titulo: "Subir en el muro", onClick: () => onMover(-1), disabled: !puedeSubir }, "arriba"),
+              boton({ titulo: "Bajar en el muro", onClick: () => onMover(1), disabled: !puedeBajar }, "abajo"),
+              boton({ titulo: "Editar publicación", onClick: () => setEditando(true) }, "editar"),
+              boton({ titulo: publicacion.fijada ? "Desfijar" : "Fijar arriba", onClick: fijar }, "pin"),
+              boton({ titulo: "Borrar publicación", onClick: borrar, peligro: true }, "borrar")
+            ].map((b, i) => React.cloneElement(b, { key: i }))
       )
     ),
-    publicacion.titulo ? h("h3", null, publicacion.titulo) : null,
-    h(TextoRico, { html: publicacion.texto, className: "ap-post__texto" }),
-    publicacion.opciones?.length ? h("ul", { className: "ap-encuesta" }, publicacion.opciones.map((o, i) => h("li", { key: i }, o))) : null,
-    publicacion.enlace ? h("a", { className: "ap-archivo", href: publicacion.enlace, target: "_blank", rel: "noopener noreferrer" }, h(Icono, { nombre: "enlace" }), publicacion.enlace) : null,
-    h(ListaArchivos, { aulaId: aula.id, archivos: publicacion.archivos }),
+    editando
+      ? h(EdicionPublicacion, { publicacion, aula, onGuardada: () => { setEditando(false); onCambio(); }, onCancelar: () => setEditando(false) })
+      : [
+          publicacion.titulo ? h("h3", { key: "t" }, publicacion.titulo) : null,
+          h(TextoRico, { key: "x", html: publicacion.texto, className: "ap-post__texto" }),
+          publicacion.opciones?.length ? h("ul", { key: "o", className: "ap-encuesta" }, publicacion.opciones.map((o, i) => h("li", { key: i }, o))) : null,
+          publicacion.enlace ? h("a", { key: "e", className: "ap-archivo", href: publicacion.enlace, target: "_blank", rel: "noopener noreferrer" }, h(Icono, { nombre: "enlace" }), publicacion.enlace) : null,
+          h(ListaArchivos, { key: "a", aulaId: aula.id, archivos: publicacion.archivos })
+        ],
     h(Aviso, null, error)
   );
 }
 
-export default function MuroAula({ aula }) {
+export default function MuroAula({ aula, onCambio }) {
   const [publicaciones, setPublicaciones] = useState(null);
   const [error, setError] = useState(null);
   const [filtro, setFiltro] = useState("todo");
+  const [vista, setVista] = useState("lista");
+  const [cerradas, setCerradas] = useState([]);
+  const [alumno, setAlumno] = useState(false);
+  const [personalizando, setPersonalizando] = useState(false);
+  const [arrastrada, setArrastrada] = useState(null);
+  const [aviso, setAviso] = useState(null);
+  const encabezado = encabezadoDe(aula);
+  const trabajos = useTrabajosParaEncabezado(aula.id, encabezado.mostrar.vencimiento || personalizando);
 
   const cargar = useCallback(async () => {
     setError(null);
     try {
-      setPublicaciones(await AulaService.muro(aula.id));
+      setPublicaciones(ordenarMuro(await AulaService.muro(aula.id)));
     } catch (err) {
       setError(mensajeDeError(err));
     }
@@ -158,19 +221,95 @@ export default function MuroAula({ aula }) {
   const visibles = useMemo(() => (publicaciones ?? []).filter((p) => filtro === "todo" || (filtro === "fijados" ? p.fijada : p.tipo === filtro)), [publicaciones, filtro]);
   const filtros = [["todo", "Todo"], ["anuncio", "Anuncios"], ["recordatorio", "Recordatorios"], ["pregunta", "Preguntas"], ["material", "Material"], ["fijados", "Fijados"]];
 
+  /* Se ve al instante y se guarda; si falla, se vuelve a lo que dice el servidor. */
+  const reordenar = async (ids) => {
+    if (!ids) return;
+    setAviso(null);
+    setPublicaciones((lista) => ordenarMuro(aplicarOrden(lista, ids)));
+    try {
+      await AulaService.ordenarMuro(aula.id, ids);
+    } catch (err) {
+      setAviso(mensajeDeError(err));
+      cargar();
+    }
+  };
+  const mover = (id, delta, grupo) => reordenar(ordenTrasMover(publicaciones, grupo, id, delta));
+
+  const tarjeta = (p, grupo) => {
+    const indice = grupo.filter((x) => Boolean(x.fijada) === Boolean(p.fijada));
+    const posicion = indice.findIndex((x) => x.id === p.id);
+    return h(Publicacion, {
+      key: p.id,
+      publicacion: p,
+      aula,
+      onCambio: cargar,
+      puedeSubir: posicion > 0,
+      puedeBajar: posicion < indice.length - 1,
+      onMover: (delta) => mover(p.id, delta, grupo),
+      arrastre: {
+        draggable: true,
+        onDragStart: (e) => { setArrastrada(p.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(p.id)); },
+        onDragEnd: () => setArrastrada(null),
+        onDragOver: (e) => { if (arrastrada && arrastrada !== p.id) e.preventDefault(); },
+        onDrop: (e) => { e.preventDefault(); const origen = arrastrada; setArrastrada(null); if (origen) reordenar(ordenTrasSoltar(publicaciones, grupo, origen, p.id)); }
+      }
+    });
+  };
+
+  const vacio = h("div", { className: "ap-vacio" }, h("strong", null, filtro === "todo" ? "El muro está vacío" : "No hay publicaciones con ese filtro"), h("span", null, filtro === "todo" ? "Escribí un anuncio arriba para empezar. Los alumnos lo ven en la web y en la app." : "Probá con «Todo»."));
+
+  const contenido = () => {
+    if (error) return h(ErrorState, { mensaje: error, onRetry: cargar });
+    if (!publicaciones) return h(LoadingState, null);
+    if (!visibles.length) return vacio;
+    if (alumno) return h("div", { className: "ap-lista" }, visibles.map((p) => h(Publicacion, { key: p.id, publicacion: p, aula, onCambio: cargar, soloLectura: true })));
+    if (vista === "lista") return h("div", { className: "ap-lista" }, visibles.map((p) => tarjeta(p, visibles)));
+    return h(
+      "div",
+      { className: "ap-secciones" },
+      agruparPorTipo(visibles).map(({ tipo, items }) => {
+        const cerrada = cerradas.includes(tipo.id);
+        return h(
+          "section",
+          { key: tipo.id, className: `ap-seccion ap-seccion--${TONO[tipo.id]}` },
+          h("button", { type: "button", className: "ap-seccion__cab", "aria-expanded": !cerrada, onClick: () => setCerradas((c) => (cerrada ? c.filter((x) => x !== tipo.id) : [...c, tipo.id])) }, h(Icono, { nombre: tipo.id }), h("strong", null, TITULO_SECCION[tipo.id]), h("span", { className: "ap-seccion__n" }, items.length), h("span", { className: `ap-seccion__flecha${cerrada ? " is-cerrada" : ""}` }, h(Icono, { nombre: "plegar" }))),
+          cerrada ? null : h("div", { className: "ap-lista" }, items.map((p) => tarjeta(p, items)))
+        );
+      })
+    );
+  };
+
   return h(
     "section",
-    { className: "ap-hoja" },
+    { className: `ap-hoja${alumno ? " ap-hoja--alumno" : ""}` },
+    alumno ? h("div", { className: "ap-cinta" }, h("span", null, "VISTA DEL ALUMNO · SOLO LECTURA"), h(Boton, { chico: true, onClick: () => setAlumno(false) }, "Salir")) : null,
+    h(Encabezado, { aula, encabezado, trabajos }),
+    alumno
+      ? null
+      : h(
+          "div",
+          { className: "ap-fila ap-herramientas" },
+          h(Boton, { chico: true, icono: "editar", onClick: () => setPersonalizando(true) }, "Personalizar encabezado"),
+          h(Boton, { chico: true, icono: "ojo", onClick: () => setAlumno(true) }, "Vista del alumno")
+        ),
+    alumno ? null : h(Redactor, { aula, onPublicada: cargar }),
     h(
-      "header",
-      { className: "ap-cab" },
-      h("div", null, h("p", { className: "ap-ceja" }, `${aula.materia} · ${aula.curso}`), h("h1", null, "Muro del aula"), h("p", { className: "ap-sub" }, `Lo que publicás llega a los ${aula.alumnos} alumnos del curso.`)),
-      h(Chip, { tono: "celeste" }, `${aula.alumnos} alumnos`)
+      "div",
+      { className: "ap-fila ap-barra-muro" },
+      h("div", { className: "ap-filtros", role: "tablist", "aria-label": "Filtrar el muro" }, filtros.map(([id, texto]) => h("button", { key: id, type: "button", role: "tab", "aria-selected": filtro === id, className: filtro === id ? "is-on" : "", onClick: () => setFiltro(id) }, texto))),
+      alumno
+        ? null
+        : h(
+            "div",
+            { className: "ap-seg", role: "group", "aria-label": "Cómo ordenar el muro" },
+            h("button", { type: "button", "aria-pressed": vista === "lista", className: vista === "lista" ? "is-on" : "", onClick: () => setVista("lista") }, h(Icono, { nombre: "lista" }), "Lista"),
+            h("button", { type: "button", "aria-pressed": vista === "categorias", className: vista === "categorias" ? "is-on" : "", onClick: () => setVista("categorias") }, h(Icono, { nombre: "categorias" }), "Por categorías")
+          )
     ),
-    h(Redactor, { aula, onPublicada: cargar }),
-    h("div", { className: "ap-filtros", role: "tablist", "aria-label": "Filtrar el muro" }, filtros.map(([id, texto]) => h("button", { key: id, type: "button", role: "tab", "aria-selected": filtro === id, className: filtro === id ? "is-on" : "", onClick: () => setFiltro(id) }, texto))),
-    error ? h(ErrorState, { mensaje: error, onRetry: cargar }) : !publicaciones ? h(LoadingState, null) : visibles.length
-      ? h("div", { className: "ap-lista" }, visibles.map((p) => h(Publicacion, { key: p.id, publicacion: p, aula, onCambio: cargar })))
-      : h("div", { className: "ap-vacio" }, h("strong", null, filtro === "todo" ? "El muro está vacío" : "No hay publicaciones con ese filtro"), h("span", null, filtro === "todo" ? "Escribí un anuncio arriba para empezar. Los alumnos lo ven en la web y en la app." : "Probá con «Todo»."))
+    h(Aviso, null, aviso),
+    contenido(),
+    personalizando
+      ? h(PanelEncabezado, { aula, encabezado, trabajos, onCerrar: () => setPersonalizando(false), onGuardado: () => { setPersonalizando(false); onCambio?.(); } })
+      : null
   );
 }

@@ -223,3 +223,53 @@ test("un docente solo abre aulas de prueba en sus cursos", async () => {
 test("un aula ajena no se puede abrir", async () => {
   assert.equal((await pedir("GET", "/api/v1/aula/aulas/999999", docente)).status, 404);
 });
+
+test("muro: orden manual, edición con fecha, recordatorio con fecha y encabezado del aula", async () => {
+  const aula = (await pedir("POST", "/api/v1/aula/aulas", docente, { anio: 4, division: "3", materia: "Dibujo" })).cuerpo.data;
+  const ruta = `/api/v1/aula/aulas/${aula.id}`;
+  const publicar = async (cuerpo) => {
+    const r = await pedir("POST", `${ruta}/muro`, docente, cuerpo);
+    assert.equal(r.status, 201, JSON.stringify(r.cuerpo));
+    return r.cuerpo.data;
+  };
+  const titulos = async () => (await pedir("GET", `${ruta}/muro`, docente)).cuerpo.data.map((p) => p.titulo);
+
+  const a = await publicar({ tipo: "anuncio", titulo: "A", texto: "<p>uno</p>" });
+  const b = await publicar({ tipo: "anuncio", titulo: "B", texto: "<p>dos</p>" });
+  const c = await publicar({ tipo: "recordatorio", titulo: "C", texto: "<p>tres</p>", paraFecha: "2026-12-11" });
+  assert.equal(c.paraFecha, "2026-12-11");
+  assert.equal((await pedir("POST", `${ruta}/muro`, docente, { tipo: "recordatorio", texto: "<p>x</p>", paraFecha: "2026-02-31" })).status, 422);
+  assert.deepEqual(await titulos(), ["C", "B", "A"], "las nuevas van arriba");
+
+  /* Orden manual: se guarda y lo fijado sigue primero. */
+  assert.equal((await pedir("POST", `${ruta}/muro/orden`, docente, { ids: [a.id, c.id, b.id] })).status, 200);
+  assert.deepEqual(await titulos(), ["A", "C", "B"]);
+  assert.equal((await pedir("POST", `${ruta}/muro/orden`, docente, { ids: [a.id, c.id] })).status, 200, "puede mandar solo parte: las que conoce");
+  assert.equal((await pedir("POST", `${ruta}/muro/orden`, docente, { ids: [a.id, a.id] })).status, 422);
+  assert.equal((await pedir("POST", `${ruta}/muro/orden`, docente, { ids: ["999999"] })).status, 422);
+  assert.equal((await pedir("PATCH", `${ruta}/muro/${b.id}`, docente, { fijada: true })).status, 200);
+  assert.deepEqual((await titulos())[0], "B");
+  const sinEditar = (await pedir("GET", `${ruta}/muro`, docente)).cuerpo.data.find((p) => p.titulo === "B");
+  assert.ok(!sinEditar.editadoEn, "fijar no cuenta como editar");
+
+  /* Editar: cambia el contenido y deja la hora de edición del servidor. */
+  const editada = await pedir("PATCH", `${ruta}/muro/${c.id}`, docente, { titulo: "C2", texto: "<p><b>nuevo</b></p>", paraFecha: "2026-12-18" });
+  assert.equal(editada.status, 200, JSON.stringify(editada.cuerpo));
+  const luego = (await pedir("GET", `${ruta}/muro`, docente)).cuerpo.data.find((p) => p.id === c.id);
+  assert.equal(luego.titulo, "C2");
+  assert.equal(luego.paraFecha, "2026-12-18");
+  assert.match(luego.texto, /nuevo/);
+  assert.ok(luego.editadoEn, "queda la fecha y hora de la edición");
+  assert.equal((await pedir("PATCH", `${ruta}/muro/${c.id}`, docente, { texto: "<p></p>" })).status, 422);
+
+  /* Encabezado: valores por defecto y personalización. */
+  const inicial = (await pedir("GET", ruta, docente)).cuerpo.data.encabezado;
+  assert.deepEqual(inicial, { icono: "libro", portada: "prece", nombre: "Dibujo", frase: "", mostrar: { docente: true, curso: true, companeros: true, vencimiento: false } });
+  const cambio = await pedir("PATCH", `${ruta}/encabezado`, docente, { icono: "palette", portada: "aurora", nombre: "Arte y diseño", frase: "Creá y expresá", mostrar: { docente: false, vencimiento: true } });
+  assert.equal(cambio.status, 200, JSON.stringify(cambio.cuerpo));
+  const personalizado = (await pedir("GET", ruta, docente)).cuerpo.data.encabezado;
+  assert.deepEqual(personalizado, { icono: "palette", portada: "aurora", nombre: "Arte y diseño", frase: "Creá y expresá", mostrar: { docente: false, curso: true, companeros: true, vencimiento: true } });
+  assert.equal((await pedir("PATCH", `${ruta}/encabezado`, docente, { icono: "inexistente" })).status, 422);
+  assert.equal((await pedir("PATCH", `${ruta}/encabezado`, docente, { portada: "inexistente" })).status, 422);
+  assert.equal((await pedir("PATCH", `${ruta}/encabezado`, ajeno, { nombre: "x" })).status, 403, "fuera del piloto no entra");
+});

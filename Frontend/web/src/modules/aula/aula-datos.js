@@ -224,3 +224,63 @@ export function armarHoy({ eventos = [], hoy, entregasHoy = [] }) {
   const proximo = orden.find((e) => estadoTemporal(e, hoy) === "proximo") ?? null;
   return { vigentes, proximo, entregasHoy, importantes: vigentes.length + entregasHoy.length, esFeriado: vigentes.some((e) => e.categoria === "feriado") };
 }
+
+/* ---------- orden manual del muro ---------- */
+
+/* Rellena, en el mismo orden de huecos, los lugares que ocupa un grupo dentro de la lista completa. */
+function rellenar(todasIds, grupoIds, nuevoGrupo) {
+  const lugares = new Set(grupoIds);
+  let siguiente = 0;
+  return todasIds.map((id) => (lugares.has(id) ? nuevoGrupo[siguiente++] : id));
+}
+
+/* Un grupo es el de las fijadas o el de las que no: lo fijado siempre queda arriba, asi que no se mezclan. */
+function grupoDe(visibles, id) {
+  const objetivo = visibles.find((p) => p.id === id);
+  return objetivo ? visibles.filter((p) => Boolean(p.fijada) === Boolean(objetivo.fijada)).map((p) => p.id) : [];
+}
+
+/* Ids de todo el muro tras subir (delta -1) o bajar (+1) una posicion; null si no se puede mover. */
+export function ordenTrasMover(todas, visibles, id, delta) {
+  const grupo = grupoDe(visibles, id);
+  const desde = grupo.indexOf(id);
+  const hasta = desde + delta;
+  if (desde < 0 || hasta < 0 || hasta >= grupo.length) return null;
+  const nuevo = [...grupo];
+  [nuevo[desde], nuevo[hasta]] = [nuevo[hasta], nuevo[desde]];
+  return rellenar(todas.map((p) => p.id), grupo, nuevo);
+}
+
+/* Ids de todo el muro tras soltar `arrastrada` sobre `destino`; null si no cambia o son de grupos distintos. */
+export function ordenTrasSoltar(todas, visibles, arrastrada, destino) {
+  const grupo = grupoDe(visibles, arrastrada);
+  const desde = grupo.indexOf(arrastrada);
+  const hasta = grupo.indexOf(destino);
+  if (desde < 0 || hasta < 0 || desde === hasta) return null;
+  const nuevo = grupo.filter((id) => id !== arrastrada);
+  nuevo.splice(hasta, 0, arrastrada);
+  return rellenar(todas.map((p) => p.id), grupo, nuevo);
+}
+
+/* Publicaciones en el orden del muro: fijadas primero, luego el orden manual y por ultimo las mas nuevas. */
+export function ordenarMuro(publicaciones) {
+  return [...publicaciones].sort((a, b) => Number(Boolean(b.fijada)) - Number(Boolean(a.fijada)) || (a.orden ?? 0) - (b.orden ?? 0) || String(b.creadoEn).localeCompare(String(a.creadoEn)));
+}
+
+/* Aplica un orden de ids (el que se manda al servidor) a la lista local, para verlo al instante. */
+export function aplicarOrden(publicaciones, ids) {
+  const posicion = new Map(ids.map((id, i) => [id, i]));
+  return publicaciones.map((p) => ({ ...p, orden: posicion.get(p.id) ?? p.orden }));
+}
+
+/* Secciones de la vista «Por categorias»: solo las que tienen publicaciones, en el orden de los tipos. */
+export function agruparPorTipo(publicaciones) {
+  return TIPOS_PUBLICACION.map((tipo) => ({ tipo, items: publicaciones.filter((p) => p.tipo === tipo.id) })).filter((g) => g.items.length);
+}
+
+/* «Para vie 11/12» a partir de "2026-12-11" (sin pasar por Date: evita el corrimiento de zona horaria). */
+export function textoParaFecha(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso ?? ""))) return "";
+  const [a, m, d] = iso.split("-").map(Number);
+  return `Para ${DIAS[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+}

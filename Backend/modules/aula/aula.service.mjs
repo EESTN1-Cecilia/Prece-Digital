@@ -14,6 +14,7 @@ import { DIVISIONES_CATALOGO, buscarDivision } from "../students/catalogo.mjs";
 import { alcanceDe, claveCurso } from "../preceptor-assignments/alcance.mjs";
 import { esMateriaDeTaller } from "../../../Shared/src/materias-taller.mjs";
 import { MAX_HTML, htmlSeguro, textoVisible } from "../../../Shared/src/html-seguro.mjs";
+import { ICONO_INICIAL, MAX_FRASE, MAX_NOMBRE, MOSTRAR_INICIAL, PORTADA_INICIAL, iconoValido, portadaValida } from "../../../Shared/src/aula-encabezado.mjs";
 import { conflicto, errorDeValidacion, noEncontrado } from "../../utils/api-error.mjs";
 
 const TIPOS_PUBLICACION = ["anuncio", "recordatorio", "pregunta", "material"];
@@ -73,6 +74,18 @@ function fecha(valor, campo, errores) {
     return null;
   }
   return d;
+}
+
+/* Fecha sin hora ("AAAA-MM-DD"), por ejemplo el «Para» de un recordatorio. */
+function soloFecha(valor, campo, errores) {
+  if (valor === undefined || valor === null || valor === "") return null;
+  const limpio = String(valor).trim();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(limpio) ? new Date(`${limpio}T00:00:00Z`) : null;
+  if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== limpio) {
+    errores.push({ field: campo, message: "La fecha no es válida." });
+    return null;
+  }
+  return limpio;
 }
 
 function entero(valor, { campo, min, max }, errores) {
@@ -198,7 +211,26 @@ function vistaAula(aula, extra = {}) {
     turno: curso?.turno ?? null,
     orientacion: curso?.orientacion ?? null,
     dePrueba: Boolean(aula.dePrueba),
+    encabezado: encabezadoDe(aula),
     ...extra
+  };
+}
+
+const conDefecto = (valor, defecto) => (valor === null || valor === undefined ? defecto : Boolean(valor));
+
+/* Encabezado que ven los alumnos: lo que eligio el docente o los valores por defecto. */
+function encabezadoDe(aula) {
+  return {
+    icono: aula.icono && iconoValido(aula.icono) ? aula.icono : ICONO_INICIAL,
+    portada: aula.portada && portadaValida(aula.portada) ? aula.portada : PORTADA_INICIAL,
+    nombre: aula.nombreVisible || aula.materia,
+    frase: aula.frase ?? "",
+    mostrar: {
+      docente: conDefecto(aula.muestraDocente, MOSTRAR_INICIAL.docente),
+      curso: conDefecto(aula.muestraCurso, MOSTRAR_INICIAL.curso),
+      companeros: conDefecto(aula.muestraCompaneros, MOSTRAR_INICIAL.companeros),
+      vencimiento: conDefecto(aula.muestraVencimiento, MOSTRAR_INICIAL.vencimiento)
+    }
   };
 }
 
@@ -338,7 +370,7 @@ const aulaService = {
     const adjuntos = await archivosDe(aula, "publicacionId");
     const data = publicaciones
       .map((p) => ({ ...p, id: String(p.id), texto: htmlSeguro(p.texto), opciones: opciones.filter((o) => o.publicacionId === p.id).map((o) => o.texto), archivos: adjuntos.get(Number(p.id)) ?? [] }))
-      .sort((a, b) => Number(b.fijada) - Number(a.fijada) || String(b.creadoEn).localeCompare(String(a.creadoEn)));
+      .sort((a, b) => Number(b.fijada) - Number(a.fijada) || (a.orden ?? 0) - (b.orden ?? 0) || String(b.creadoEn).localeCompare(String(a.creadoEn)));
     return { statusCode: 200, body: { data } };
   },
 
@@ -353,8 +385,12 @@ const aulaService = {
     const opciones = tipo === "pregunta" ? (Array.isArray(body?.opciones) ? body.opciones : []).map((o) => String(o ?? "").trim()).filter(Boolean) : [];
     if (tipo === "pregunta" && (opciones.length < 2 || opciones.length > 6)) errores.push({ field: "opciones", message: "Una pregunta rápida lleva de 2 a 6 opciones." });
     if (opciones.some((o) => o.length > 200)) errores.push({ field: "opciones", message: "Cada opción puede tener hasta 200 caracteres." });
+    const paraFecha = tipo === "recordatorio" ? soloFecha(body?.paraFecha, "paraFecha", errores) : null;
     cortarSiHayErrores(errores);
-    const publicacion = await repositorio.crear("publicaciones", { aulaId: aula.id, tipo, titulo, texto: cuerpo, enlace: link, fijada: Boolean(body?.fijada), autorEmail: emailDe(user) });
+    /* Las nuevas van arriba: su orden manual es uno menos que el mas alto del aula. */
+    const existentes = await repositorio.listar("publicaciones", { aulaId: aula.id });
+    const orden = existentes.reduce((minimo, p) => Math.min(minimo, p.orden ?? 0), 0) - 1;
+    const publicacion = await repositorio.crear("publicaciones", { aulaId: aula.id, tipo, titulo, texto: cuerpo, enlace: link, fijada: Boolean(body?.fijada), autorEmail: emailDe(user), orden, paraFecha });
     for (const [orden, textoOpcion] of opciones.entries()) {
       await repositorio.crear("opcionesPublicacion", { publicacionId: publicacion.id, orden, texto: textoOpcion });
     }
@@ -364,11 +400,75 @@ const aulaService = {
 
   async editarPublicacion(user, aulaId, publicacionId, body) {
     const aula = await aulaPropia(user, aulaId);
-    await propiaDeAula("publicaciones", publicacionId, aula);
+    const actual = await propiaDeAula("publicaciones", publicacionId, aula);
+    const errores = [];
     const cambios = {};
     if (body?.fijada !== undefined) cambios.fijada = Boolean(body.fijada);
+    /* Lo que cambia el contenido deja la marca «Editado» con la hora del servidor. */
+    let editada = false;
+    if (body?.titulo !== undefined) {
+      cambios.titulo = texto(body.titulo, { campo: "titulo", max: 200 }, errores);
+      editada = true;
+    }
+    if (body?.texto !== undefined) {
+      cambios.texto = textoConFormato(body.texto, { campo: "texto", obligatorio: true, mensaje: "La publicación necesita un texto." }, errores);
+      editada = true;
+    }
+    if (body?.enlace !== undefined) {
+      cambios.enlace = enlace(body.enlace, errores);
+      editada = true;
+    }
+    if (body?.paraFecha !== undefined) {
+      cambios.paraFecha = actual.tipo === "recordatorio" ? soloFecha(body.paraFecha, "paraFecha", errores) : null;
+      editada = true;
+    }
+    cortarSiHayErrores(errores);
+    if (editada) cambios.editadoEn = new Date();
     const actualizada = await repositorio.actualizar("publicaciones", publicacionId, cambios);
     return { statusCode: 200, body: { data: { ...actualizada, id: String(actualizada.id) } } };
+  },
+
+  /* Orden manual del muro: `ids` es la lista completa de publicaciones, de arriba hacia abajo. */
+  async ordenarMuro(user, aulaId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    const propias = await repositorio.listar("publicaciones", { aulaId: aula.id });
+    const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
+    const conocidas = new Set(propias.map((p) => String(p.id)));
+    if (!ids.length || new Set(ids).size !== ids.length || ids.some((id) => !conocidas.has(id))) {
+      throw errorDeValidacion([{ field: "ids", message: "La lista de publicaciones no es válida." }]);
+    }
+    for (const [posicion, id] of ids.entries()) {
+      const publicacion = propias.find((p) => String(p.id) === id);
+      if ((publicacion.orden ?? 0) !== posicion) await repositorio.actualizar("publicaciones", id, { orden: posicion });
+    }
+    return { statusCode: 200, body: { data: { ids } } };
+  },
+
+  async editarEncabezado(user, aulaId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    const errores = [];
+    const cambios = {};
+    if (body?.icono !== undefined) {
+      if (!iconoValido(body.icono)) errores.push({ field: "icono", message: "Elegí un ícono de la lista." });
+      else cambios.icono = body.icono;
+    }
+    if (body?.portada !== undefined) {
+      if (!portadaValida(body.portada)) errores.push({ field: "portada", message: "Elegí una portada de la lista." });
+      else cambios.portada = body.portada;
+    }
+    if (body?.nombre !== undefined) {
+      const nombre = texto(body.nombre, { campo: "nombre", max: MAX_NOMBRE }, errores);
+      cambios.nombreVisible = nombre && nombre !== aula.materia ? nombre : null;
+    }
+    if (body?.frase !== undefined) cambios.frase = texto(body.frase, { campo: "frase", max: MAX_FRASE }, errores);
+    if (body?.mostrar !== undefined) {
+      for (const [clave, columna] of [["docente", "muestraDocente"], ["curso", "muestraCurso"], ["companeros", "muestraCompaneros"], ["vencimiento", "muestraVencimiento"]]) {
+        if (body.mostrar?.[clave] !== undefined) cambios[columna] = Boolean(body.mostrar[clave]);
+      }
+    }
+    cortarSiHayErrores(errores);
+    const actualizada = await repositorio.actualizar("aulas", aula.id, cambios);
+    return { statusCode: 200, body: { data: encabezadoDe(actualizada) } };
   },
 
   async borrarPublicacion(user, aulaId, publicacionId) {
