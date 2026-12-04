@@ -13,6 +13,8 @@ export const personas = ({ user, params }) => aulaService.personas(user, params.
 export const muro = ({ user, params }) => aulaService.muro(user, params.aulaId);
 export const publicar = ({ user, params, body }) => aulaService.publicar(user, params.aulaId, body);
 export const editarPublicacion = ({ user, params, body }) => aulaService.editarPublicacion(user, params.aulaId, params.publicacionId, body);
+export const ordenarMuro = ({ user, params, body }) => aulaService.ordenarMuro(user, params.aulaId, body);
+export const editarEncabezado = ({ user, params, body }) => aulaService.editarEncabezado(user, params.aulaId, body);
 export const borrarPublicacion = ({ user, params }) => aulaService.borrarPublicacion(user, params.aulaId, params.publicacionId);
 
 export const trabajos = ({ user, params }) => aulaService.trabajos(user, params.aulaId);

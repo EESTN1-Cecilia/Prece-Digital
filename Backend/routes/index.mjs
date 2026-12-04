@@ -581,6 +581,8 @@ const rutasDeclaradas = [
   { method: "GET", path: "/api/v1/aula/aulas/:aulaId/personas", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.personas },
   { method: "GET", path: "/api/v1/aula/aulas/:aulaId/muro", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.muro },
   { method: "POST", path: "/api/v1/aula/aulas/:aulaId/muro", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.publicar },
+  { method: "POST", path: "/api/v1/aula/aulas/:aulaId/muro/orden", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.ordenarMuro },
+  { method: "PATCH", path: "/api/v1/aula/aulas/:aulaId/encabezado", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.editarEncabezado },
   { method: "PATCH", path: "/api/v1/aula/aulas/:aulaId/muro/:publicacionId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.editarPublicacion },
   { method: "DELETE", path: "/api/v1/aula/aulas/:aulaId/muro/:publicacionId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.borrarPublicacion },
   { method: "GET", path: "/api/v1/aula/aulas/:aulaId/trabajos", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.trabajos },

@@ -18,7 +18,19 @@ const TRAZOS = {
   check: "M5 12.5l4.5 4.5L19 7.5",
   volver: "M15 5l-7 7 7 7",
   cerrar: "M6 6l12 12M18 6L6 18",
-  alerta: "M12 4l9 16H3l9-16zM12 10v4M12 17h.01"
+  alerta: "M12 4l9 16H3l9-16zM12 10v4M12 17h.01",
+  editar: "M17 3l4 4L7 21H3v-4zM14 6l4 4",
+  arriba: "M6 15l6-6 6 6",
+  abajo: "M6 9l6 6 6-6",
+  agarre: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
+  anuncio: "M3 11v3a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15 9a4 4 0 010 6M18 6a8 8 0 010 12",
+  recordatorio: "M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0",
+  pregunta: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 113.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01",
+  material: "M21 12.5l-8.5 8.5a5 5 0 01-7-7L14 5.5a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L15 8",
+  ojo: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z",
+  lista: "M4 6h16M4 12h16M4 18h16",
+  categorias: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  plegar: "M6 9l6 6 6-6"
 };
 
 export function Icono({ nombre, className = "ap-ico" }) {
