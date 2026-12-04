@@ -113,8 +113,10 @@ const repositorioSqlServer = {
         condiciones.push(`${columna} = @f${n}`);
       }
     }
+    /* SQL Server rechaza una columna repetida en el ORDER BY (error 169): con orden por id va sola. */
     const columnaOrden = columnaValida(definicion, orden);
-    const filas = await consultar(`SELECT * FROM dbo.${definicion.tabla} WHERE ${condiciones.join(" AND ")} ORDER BY ${columnaOrden}, id`, parametros);
+    const ordenSql = columnaOrden === "id" ? "id" : `${columnaOrden}, id`;
+    const filas = await consultar(`SELECT * FROM dbo.${definicion.tabla} WHERE ${condiciones.join(" AND ")} ORDER BY ${ordenSql}`, parametros);
     return filas.map(aRegistro);
   },
 

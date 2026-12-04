@@ -1,0 +1,46 @@
+/* Aula Prece en SQL Server: el SQL que arma el repositorio es valido para SQL Server.
+   Se reemplaza la conexion por una que guarda cada consulta. */
+import assert from "node:assert/strict";
+import test, { mock } from "node:test";
+
+const consultas = [];
+mock.module("../database/sqlserver/conexion.mjs", {
+  namedExports: {
+    consultar: async (texto, parametros = {}) => {
+      consultas.push({ texto, parametros });
+      if (/^INSERT/.test(texto.trim())) return [{ id: 1, docente_email: "pgareis@abc.gob.ar", activo: true, creado_en: new Date("2026-12-03T12:00:00Z") }];
+      return [];
+    }
+  }
+});
+
+const { default: repositorio } = await import("../modules/aula/aula.repository.sqlserver.mjs");
+
+const ultimaSelect = () => consultas.filter((c) => /^SELECT \* FROM/.test(c.texto)).at(-1).texto;
+
+test("el ORDER BY nunca repite una columna (SQL Server da error 169)", async () => {
+  await repositorio.listar("aulas", { docenteEmail: "pgareis@abc.gob.ar" });
+  assert.match(ultimaSelect(), /ORDER BY id$/);
+  assert.doesNotMatch(ultimaSelect(), /ORDER BY id, id/);
+
+  await repositorio.listar("preguntas", { evaluacionId: [1, 2] }, { orden: "orden" });
+  assert.match(ultimaSelect(), /evaluacion_id IN \(@f\d+, @f\d+\) ORDER BY orden, id$/);
+});
+
+test("crea las tablas una sola vez, con sus claves foráneas, e inserta con parámetros", async () => {
+  const creadas = consultas.filter((c) => /CREATE TABLE dbo\.aula_/.test(c.texto)).length;
+  assert.equal(creadas, 8);
+  assert.ok(consultas.some((c) => /FOREIGN KEY \(aula_id\) REFERENCES dbo\.aula_aulas\(id\)/.test(c.texto)));
+
+  const registro = await repositorio.crear("aulas", { docenteEmail: "pgareis@abc.gob.ar", anio: 4, dePrueba: true, grupoTaller: undefined });
+  const insert = consultas.at(-1);
+  assert.match(insert.texto, /^INSERT INTO dbo\.aula_aulas \(docente_email, anio, de_prueba\) OUTPUT inserted\.\* VALUES \(@p0, @p1, @p2\)$/);
+  assert.deepEqual(insert.parametros, { p0: "pgareis@abc.gob.ar", p1: 4, p2: 1 });
+  assert.equal(registro.docenteEmail, "pgareis@abc.gob.ar");
+  assert.equal(registro.creadoEn, "2026-12-03T12:00:00.000Z");
+  assert.equal(consultas.filter((c) => /CREATE TABLE/.test(c.texto)).length, 8, "no vuelve a crear tablas");
+});
+
+test("una columna fuera de la lista blanca se rechaza", async () => {
+  await assert.rejects(() => repositorio.listar("aulas", { "1=1; DROP TABLE x --": 1 }), /Columna no permitida/);
+});

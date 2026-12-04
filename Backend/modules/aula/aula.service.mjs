@@ -84,14 +84,16 @@ function catedrasDelDocente(user) {
 async function sincronizarAulas(user) {
   const email = emailDe(user);
   const actuales = await repositorio.listar("aulas", { docenteEmail: email });
-  const porCatedra = new Map(actuales.filter((aula) => aula.catedraId).map((aula) => [aula.catedraId, aula]));
+  /* catedra_id es texto en la tabla: se compara como texto para no duplicar aulas. */
+  const porCatedra = new Map(actuales.filter((aula) => aula.catedraId).map((aula) => [String(aula.catedraId), aula]));
   for (const catedra of catedrasDelDocente(user)) {
-    if (porCatedra.has(catedra.id)) continue;
+    if (porCatedra.has(String(catedra.id))) continue;
     const materia = String(catedra.materia ?? "Materia").trim();
-    const anio = Number(catedra.anio);
+    const anio = Number(String(catedra.anio ?? "").replace(/\D/g, ""));
+    if (!Number.isInteger(anio) || anio < 1 || anio > 7) continue;
     const creada = await repositorio.crear("aulas", {
       docenteEmail: email,
-      catedraId: catedra.id,
+      catedraId: String(catedra.id),
       anio,
       division: soloDigitos(catedra.numDivision ?? catedra.division),
       grupoTaller: catedra.grupoTaller ?? null,
