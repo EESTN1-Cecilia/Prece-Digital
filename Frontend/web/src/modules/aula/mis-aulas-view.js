@@ -115,6 +115,27 @@ export default function MisAulasView() {
     cargar();
   }, [cargar]);
 
+  /* Si Direccion asigna una materia mientras esta abierta la pantalla, el aula aparece sola:
+     se vuelve a consultar al volver a la pestaña y cada minuto, sin mostrar errores ni parpadeos. */
+  useEffect(() => {
+    const refrescar = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const cuerpo = await AulaService.misAulas();
+        setAulas(cuerpo?.data ?? []);
+        setCursos(cuerpo?.cursosParaPrueba ?? []);
+      } catch {
+        /* sin conexion: queda lo que ya se veia */
+      }
+    };
+    const cada = window.setInterval(refrescar, 60000);
+    document.addEventListener("visibilitychange", refrescar);
+    return () => {
+      window.clearInterval(cada);
+      document.removeEventListener("visibilitychange", refrescar);
+    };
+  }, []);
+
   const visibles = useMemo(() => (aulas ?? []).filter((a) => filtro === "todas" || (filtro === "taller" ? a.tipo === "taller" : a.tipo !== "taller")), [aulas, filtro]);
   const totales = useMemo(() => (aulas ?? []).reduce((t, a) => ({
     corregir: t.corregir + (a.paraCorregir ?? 0),
