@@ -574,3 +574,52 @@ label.ap-opcion { grid-template-columns: auto auto; padding: 8px 12px; }
   .ap-portadas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .ap-seccion__flecha { transition: none; } }
+
+/* ---------- Muro: portadas nuevas, imagen propia, vista del alumno grande, selector con iconos ---------- */
+
+.ap-portada--cielo { background: linear-gradient(120deg, #6aa6c8, #8dc5dc 60%, #b8dcea); color: #222a4c; }
+.ap-portada--cuadricula { background: linear-gradient(rgba(141, 197, 220, 0.22) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(141, 197, 220, 0.22) 1px, transparent 1px) 0 0 / 22px 22px, #222a4c; }
+.ap-portada--diagonales { background: repeating-linear-gradient(135deg, rgba(141, 197, 220, 0.16) 0 10px, transparent 10px 24px), linear-gradient(120deg, #222a4c, #404d94); }
+.ap-portada--circulos { background: radial-gradient(circle at 12% 120%, rgba(141, 197, 220, 0.35) 0 22%, transparent 23%), radial-gradient(circle at 92% -10%, rgba(141, 197, 220, 0.3) 0 26%, transparent 27%), linear-gradient(120deg, #2d3768, #404d94); }
+.ap-portada--hexagonos { background: radial-gradient(circle at 50% 50%, rgba(141, 197, 220, 0.28) 0 3px, transparent 4px) 0 0 / 28px 24px, radial-gradient(circle at 0 0, rgba(141, 197, 220, 0.18) 0 3px, transparent 4px) 14px 12px / 28px 24px, linear-gradient(120deg, #404d94, #5a6cb8); }
+.ap-portada--noche { background: radial-gradient(rgba(255, 255, 255, 0.7) 1px, transparent 1.4px) 0 0 / 38px 38px, radial-gradient(rgba(141, 197, 220, 0.6) 1px, transparent 1.4px) 19px 19px / 38px 38px, linear-gradient(135deg, #0e1226, #222a4c); }
+.ap-portada--niebla { background: linear-gradient(120deg, #dce9f3, #eaf6fa 60%, #c9def0); color: #222a4c; }
+.ap-portada--rayas { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 14px, transparent 14px 28px), linear-gradient(120deg, #404d94, #222a4c); }
+.ap-portada--papel { background: linear-gradient(rgba(64, 77, 148, 0.16) 1px, transparent 1px) 0 0 / 100% 26px, #eaf6fa; color: #222a4c; }
+.ap-portada--olasdobles { background: radial-gradient(circle at 80% 130%, rgba(141, 197, 220, 0.5) 0 24%, transparent 25%), radial-gradient(circle at 60% 140%, rgba(141, 197, 220, 0.28) 0 34%, transparent 35%), radial-gradient(circle at 100% 120%, rgba(90, 108, 184, 0.7) 0 40%, transparent 41%), #222a4c; }
+.ap-portada--cielo h1, .ap-portada--niebla h1, .ap-portada--papel h1,
+.ap-hoja .ap-portada--cielo h1, .ap-hoja .ap-portada--niebla h1, .ap-hoja .ap-portada--papel h1 { color: #222a4c; }
+.ap-portada--cielo .ap-portada__frase, .ap-portada--niebla .ap-portada__frase, .ap-portada--papel .ap-portada__frase { color: #2d3768; }
+.ap-portada--cielo .ap-portada__icono, .ap-portada--niebla .ap-portada__icono, .ap-portada--papel .ap-portada__icono { background: rgba(34, 42, 76, 0.1); border-color: rgba(34, 42, 76, 0.25); color: #222a4c; }
+.ap-portada--cielo .ap-portada__datos li, .ap-portada--niebla .ap-portada__datos li, .ap-portada--papel .ap-portada__datos li { background: rgba(34, 42, 76, 0.1); border-color: rgba(34, 42, 76, 0.22); color: #222a4c; }
+.ap-portadas__op.ap-portada--cielo, .ap-portadas__op.ap-portada--niebla, .ap-portadas__op.ap-portada--papel { color: #222a4c; }
+
+.ap-portada--imagen { background-size: cover; background-position: center; color: #fff; }
+.ap-portada--imagen::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20, 26, 53, 0.78), rgba(20, 26, 53, 0.35)); }
+.ap-portada--imagen > * { position: relative; }
+.ap-portada--imagen h1, .ap-hoja .ap-portada--imagen h1 { color: #fff; }
+.ap-portada__icono img { width: 100%; height: 100%; object-fit: cover; border-radius: 17px; }
+.ap-portada__icono { overflow: hidden; }
+
+.ap-portada--grande { min-height: 230px; padding: 38px 34px; gap: 26px; }
+.ap-portada--grande .ap-portada__icono { width: 100px; height: 100px; border-radius: 26px; }
+.ap-hoja .ap-portada--grande h1 { font-size: 38px; line-height: 1.1; }
+.ap-portada--grande .ap-portada__frase { font-size: 17px; }
+.ap-portada--grande .ap-portada__datos li { font-size: 14px; padding: 6px 14px; }
+
+.ap-subida { flex-wrap: wrap; margin-bottom: 8px; }
+.ap-subida .ap-btn { cursor: pointer; }
+.ap-subida__mini { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; border: 1px solid var(--ap-linea); }
+.ap-portadas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.ap-seg__icono { width: 38px; height: 34px; display: inline-grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: var(--ap-navy); cursor: pointer; font: inherit; }
+.ap-seg__icono:hover { background: var(--ap-celeste-s); }
+.ap-seg__icono.is-on { background: var(--ap-indigo); color: #fff; }
+.ap-seg__icono:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; }
+
+.ap-riel__alumno { font: inherit; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px dashed var(--ap-celeste); background: var(--ap-celeste-s); color: var(--ap-navy); font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; }
+.ap-riel__alumno:hover { background: #dff0f6; }
+.ap-riel__alumno.is-on { background: var(--ap-navy); border-style: solid; border-color: var(--ap-navy); color: #fff; }
+.ap-riel__alumno:focus-visible { outline: 3px solid var(--ap-celeste); outline-offset: 2px; }
+.ap-tipo svg { margin-right: 6px; }
+@media (max-width: 640px) { .ap-hoja .ap-portada--grande h1 { font-size: 26px; } .ap-portada--grande { min-height: 170px; padding: 22px 18px; } .ap-portadas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

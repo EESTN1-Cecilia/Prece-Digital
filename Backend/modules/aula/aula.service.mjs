@@ -14,7 +14,7 @@ import { DIVISIONES_CATALOGO, buscarDivision } from "../students/catalogo.mjs";
 import { alcanceDe, claveCurso } from "../preceptor-assignments/alcance.mjs";
 import { esMateriaDeTaller } from "../../../Shared/src/materias-taller.mjs";
 import { MAX_HTML, htmlSeguro, textoVisible } from "../../../Shared/src/html-seguro.mjs";
-import { ICONO_INICIAL, MAX_FRASE, MAX_NOMBRE, MOSTRAR_INICIAL, PORTADA_INICIAL, iconoValido, portadaValida } from "../../../Shared/src/aula-encabezado.mjs";
+import { ICONO_INICIAL, MAX_FRASE, MAX_NOMBRE, MOSTRAR_INICIAL, PORTADA_INICIAL, iconoValido, imagenValida, portadaValida } from "../../../Shared/src/aula-encabezado.mjs";
 import { conflicto, errorDeValidacion, noEncontrado } from "../../utils/api-error.mjs";
 
 const TIPOS_PUBLICACION = ["anuncio", "recordatorio", "pregunta", "material"];
@@ -198,7 +198,7 @@ function alumnosDelAula(aula) {
     .sort((a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es"));
 }
 
-function vistaAula(aula, extra = {}) {
+function vistaAula(aula, extra = {}, { conImagenes = false } = {}) {
   const curso = buscarDivision(Number(aula.anio), String(aula.division));
   return {
     id: String(aula.id),
@@ -211,7 +211,7 @@ function vistaAula(aula, extra = {}) {
     turno: curso?.turno ?? null,
     orientacion: curso?.orientacion ?? null,
     dePrueba: Boolean(aula.dePrueba),
-    encabezado: encabezadoDe(aula),
+    encabezado: encabezadoDe(aula, { conImagenes }),
     ...extra
   };
 }
@@ -219,8 +219,12 @@ function vistaAula(aula, extra = {}) {
 const conDefecto = (valor, defecto) => (valor === null || valor === undefined ? defecto : Boolean(valor));
 
 /* Encabezado que ven los alumnos: lo que eligio el docente o los valores por defecto. */
-function encabezadoDe(aula) {
+function encabezadoDe(aula, { conImagenes = true } = {}) {
   return {
+    portadaImagen: conImagenes ? aula.portadaImagen || null : null,
+    iconoImagen: conImagenes ? aula.iconoImagen || null : null,
+    conPortadaPropia: Boolean(aula.portadaImagen),
+    conIconoPropio: Boolean(aula.iconoImagen),
     icono: aula.icono && iconoValido(aula.icono) ? aula.icono : ICONO_INICIAL,
     portada: aula.portada && portadaValida(aula.portada) ? aula.portada : PORTADA_INICIAL,
     nombre: aula.nombreVisible || aula.materia,
@@ -338,7 +342,7 @@ const aulaService = {
   async detalle(user, aulaId) {
     const aula = await aulaPropia(user, aulaId);
     const alumnos = alumnosDelAula(aula);
-    return { statusCode: 200, body: { data: vistaAula(aula, { alumnos: alumnos.length, docente: user.displayName ?? user.email }) } };
+    return { statusCode: 200, body: { data: vistaAula(aula, { alumnos: alumnos.length, docente: user.displayName ?? user.email }, { conImagenes: true }) } };
   },
 
   async personas(user, aulaId) {
@@ -455,6 +459,12 @@ const aulaService = {
     if (body?.portada !== undefined) {
       if (!portadaValida(body.portada)) errores.push({ field: "portada", message: "Elegí una portada de la lista." });
       else cambios.portada = body.portada;
+    }
+    for (const [campo, columna] of [["portadaImagen", "portadaImagen"], ["iconoImagen", "iconoImagen"]]) {
+      if (body?.[campo] === undefined) continue;
+      if (body[campo] === null) cambios[columna] = null;
+      else if (!imagenValida(body[campo])) errores.push({ field: campo, message: "La imagen debe ser PNG, JPG o WebP y pesar poco: probá con otra." });
+      else cambios[columna] = body[campo];
     }
     if (body?.nombre !== undefined) {
       const nombre = texto(body.nombre, { campo: "nombre", max: MAX_NOMBRE }, errores);

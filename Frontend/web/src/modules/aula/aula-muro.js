@@ -82,7 +82,7 @@ function Redactor({ aula, onPublicada }) {
         "div",
         { className: "ap-fila ap-fila--chips", role: "radiogroup", "aria-label": "Tipo de publicación" },
         TIPOS_PUBLICACION.map((t) =>
-          h("button", { key: t.id, type: "button", role: "radio", "aria-checked": datos.tipo === t.id, className: `ap-tipo ap-tipo--${TONO[t.id]}${datos.tipo === t.id ? " is-on" : ""}`, onClick: () => poner("tipo", t.id) }, t.titulo)
+          h("button", { key: t.id, type: "button", role: "radio", "aria-checked": datos.tipo === t.id, className: `ap-tipo ap-tipo--${TONO[t.id]}${datos.tipo === t.id ? " is-on" : ""}`, onClick: () => poner("tipo", t.id) }, h(Icono, { nombre: t.id }), t.titulo)
         )
       ),
       h(
@@ -192,13 +192,12 @@ function Publicacion({ publicacion, aula, onCambio, soloLectura = false, puedeSu
   );
 }
 
-export default function MuroAula({ aula, onCambio }) {
+export default function MuroAula({ aula, onCambio, alumno = false, onAlumno }) {
   const [publicaciones, setPublicaciones] = useState(null);
   const [error, setError] = useState(null);
   const [filtro, setFiltro] = useState("todo");
   const [vista, setVista] = useState("lista");
   const [cerradas, setCerradas] = useState([]);
-  const [alumno, setAlumno] = useState(false);
   const [personalizando, setPersonalizando] = useState(false);
   const [arrastrada, setArrastrada] = useState(null);
   const [aviso, setAviso] = useState(null);
@@ -282,15 +281,14 @@ export default function MuroAula({ aula, onCambio }) {
   return h(
     "section",
     { className: `ap-hoja${alumno ? " ap-hoja--alumno" : ""}` },
-    alumno ? h("div", { className: "ap-cinta" }, h("span", null, "VISTA DEL ALUMNO · SOLO LECTURA"), h(Boton, { chico: true, onClick: () => setAlumno(false) }, "Salir")) : null,
-    h(Encabezado, { aula, encabezado, trabajos }),
+    alumno ? h("div", { className: "ap-cinta" }, h("span", null, "VISTA DEL ALUMNO · SOLO LECTURA"), h(Boton, { chico: true, onClick: () => onAlumno?.(false) }, "Salir")) : null,
+    h(Encabezado, { aula, encabezado, trabajos, grande: alumno }),
     alumno
       ? null
       : h(
           "div",
           { className: "ap-fila ap-herramientas" },
-          h(Boton, { chico: true, icono: "editar", onClick: () => setPersonalizando(true) }, "Personalizar encabezado"),
-          h(Boton, { chico: true, icono: "ojo", onClick: () => setAlumno(true) }, "Vista del alumno")
+          h(Boton, { chico: true, icono: "editar", onClick: () => setPersonalizando(true) }, "Personalizar encabezado")
         ),
     alumno ? null : h(Redactor, { aula, onPublicada: cargar }),
     h(
@@ -302,8 +300,8 @@ export default function MuroAula({ aula, onCambio }) {
         : h(
             "div",
             { className: "ap-seg", role: "group", "aria-label": "Cómo ordenar el muro" },
-            h("button", { type: "button", "aria-pressed": vista === "lista", className: vista === "lista" ? "is-on" : "", onClick: () => setVista("lista") }, h(Icono, { nombre: "lista" }), "Lista"),
-            h("button", { type: "button", "aria-pressed": vista === "categorias", className: vista === "categorias" ? "is-on" : "", onClick: () => setVista("categorias") }, h(Icono, { nombre: "categorias" }), "Por categorías")
+            h("button", { type: "button", "aria-pressed": vista === "lista", "aria-label": "Lista", title: "Lista", className: `ap-seg__icono${vista === "lista" ? " is-on" : ""}`, onClick: () => setVista("lista") }, h(Icono, { nombre: "lista" })),
+            h("button", { type: "button", "aria-pressed": vista === "categorias", "aria-label": "Por categorías", title: "Por categorías", className: `ap-seg__icono${vista === "categorias" ? " is-on" : ""}`, onClick: () => setVista("categorias") }, h(Icono, { nombre: "categorias" }))
           )
     ),
     h(Aviso, null, aviso),
