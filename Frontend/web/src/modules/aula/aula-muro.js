@@ -323,15 +323,7 @@ export default function MuroAula({ aula, onCambio, alumno = false, onAlumno }) {
     h(
       "div",
       { className: "ap-fila ap-barra-muro" },
-      h("div", { className: "ap-filtros", role: "tablist", "aria-label": "Filtrar el muro" }, filtros.map(([id, texto]) => h("button", { key: id, type: "button", role: "tab", "aria-selected": filtro === id, className: filtro === id ? "is-on" : "", onClick: () => setFiltro(id) }, texto))),
-      alumno
-        ? null
-        : h(
-            "div",
-            { className: "ap-seg", role: "group", "aria-label": "Cómo ordenar el muro" },
-            h("button", { type: "button", "aria-pressed": vista === "lista", "aria-label": "Lista", title: "Lista", className: `ap-seg__icono${vista === "lista" ? " is-on" : ""}`, onClick: () => setVista("lista") }, h(Icono, { nombre: "lista" })),
-            h("button", { type: "button", "aria-pressed": vista === "categorias", "aria-label": "Por categorías", title: "Por categorías", className: `ap-seg__icono${vista === "categorias" ? " is-on" : ""}`, onClick: () => setVista("categorias") }, h(Icono, { nombre: "categorias" }))
-          )
+      h("div", { className: "ap-filtros", role: "tablist", "aria-label": "Filtrar el muro" }, filtros.map(([id, texto]) => h("button", { key: id, type: "button", role: "tab", "aria-selected": filtro === id, className: filtro === id ? "is-on" : "", onClick: () => setFiltro(id) }, texto)))
     ),
     h(Aviso, null, aviso),
     contenido(),
