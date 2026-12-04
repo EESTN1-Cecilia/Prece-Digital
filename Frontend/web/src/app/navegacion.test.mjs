@@ -200,3 +200,14 @@ test("construirRuta arma el hash con sus parametros", () => {
   assert.equal(construirRuta("#/usuarios/:id/editar", { id: "a b" }), "#/usuarios/a%20b/editar");
   assert.equal(construirRuta("#/usuarios"), "#/usuarios");
 });
+
+test("una ruta en prueba solo se abre para las cuentas habilitadas", () => {
+  const rutas = [{ patron: "#/aula", titulo: "Aula Prece", piloto: "aula", enMenu: true }];
+  const comun = { cargando: false, autenticado: true, permisos: ["*"], roles: [{ id: "docente" }], usuario: { email: "otro@abc.gob.ar", funcionesPiloto: [] } };
+  const habilitada = { ...comun, usuario: { email: "pgareis@abc.gob.ar", funcionesPiloto: ["aula"] } };
+
+  assert.equal(decidirAcceso(resolverRuta("#/aula", rutas), comun).tipo, ACCESO.denegado);
+  assert.equal(decidirAcceso(resolverRuta("#/aula", rutas), habilitada).tipo, ACCESO.permitido);
+  assert.deepEqual(rutasVisibles(rutas, comun), []);
+  assert.equal(rutasVisibles(rutas, habilitada).length, 1);
+});

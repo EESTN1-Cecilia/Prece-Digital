@@ -1,0 +1,44 @@
+import { pedir } from "../../services/http.js";
+
+/* Aula Prece (piloto). En produccion, tablas aula_* de SQL Server.
+     GET    /api/v1/aula/aulas                                  mis aulas (una por catedra)
+     POST   /api/v1/aula/aulas                                  { anio, division, materia } aula de prueba
+     GET    /api/v1/aula/aulas/:aulaId                          detalle
+     GET    /api/v1/aula/aulas/:aulaId/personas
+     GET|POST /api/v1/aula/aulas/:aulaId/muro                   { tipo, titulo, texto, enlace, fijada, opciones }
+     PATCH|DELETE /api/v1/aula/aulas/:aulaId/muro/:id
+     GET|POST /api/v1/aula/aulas/:aulaId/trabajos
+     PATCH|DELETE /api/v1/aula/aulas/:aulaId/trabajos/:id
+     GET|POST /api/v1/aula/aulas/:aulaId/evaluaciones
+     GET|PATCH|DELETE /api/v1/aula/aulas/:aulaId/evaluaciones/:id
+     GET|PUT /api/v1/aula/aulas/:aulaId/calificaciones          { alumnoId, actividadTipo, actividadId, estado, nota, devolucion } */
+
+const base = (aulaId) => `/api/v1/aula/aulas/${encodeURIComponent(aulaId)}`;
+const json = (metodo, datos, recurso) => ({ method: metodo, recurso, body: JSON.stringify(datos) });
+
+export const AulaService = {
+  /* Cuerpo completo: { data: aulas, cursosParaPrueba: [{ anio, division, curso }] }. */
+  misAulas: () => pedir("/api/v1/aula/aulas", { recurso: "tus aulas", crudo: true }),
+  crearAulaDePrueba: (datos) => pedir("/api/v1/aula/aulas", json("POST", datos, "el aula de prueba")),
+  detalle: (aulaId) => pedir(base(aulaId), { recurso: "el aula" }),
+  personas: (aulaId) => pedir(base(aulaId) + "/personas", { recurso: "los alumnos del aula" }),
+
+  muro: (aulaId) => pedir(base(aulaId) + "/muro", { recurso: "el muro" }),
+  publicar: (aulaId, datos) => pedir(base(aulaId) + "/muro", json("POST", datos, "la publicación")),
+  editarPublicacion: (aulaId, id, cambios) => pedir(`${base(aulaId)}/muro/${encodeURIComponent(id)}`, json("PATCH", cambios, "la publicación")),
+  borrarPublicacion: (aulaId, id) => pedir(`${base(aulaId)}/muro/${encodeURIComponent(id)}`, { method: "DELETE", recurso: "la publicación" }),
+
+  trabajos: (aulaId) => pedir(base(aulaId) + "/trabajos", { recurso: "los trabajos" }),
+  crearTrabajo: (aulaId, datos) => pedir(base(aulaId) + "/trabajos", json("POST", datos, "el trabajo")),
+  editarTrabajo: (aulaId, id, cambios) => pedir(`${base(aulaId)}/trabajos/${encodeURIComponent(id)}`, json("PATCH", cambios, "el trabajo")),
+  borrarTrabajo: (aulaId, id) => pedir(`${base(aulaId)}/trabajos/${encodeURIComponent(id)}`, { method: "DELETE", recurso: "el trabajo" }),
+
+  evaluaciones: (aulaId) => pedir(base(aulaId) + "/evaluaciones", { recurso: "las evaluaciones" }),
+  crearEvaluacion: (aulaId, datos) => pedir(base(aulaId) + "/evaluaciones", json("POST", datos, "la evaluación")),
+  detalleEvaluacion: (aulaId, id) => pedir(`${base(aulaId)}/evaluaciones/${encodeURIComponent(id)}`, { recurso: "la evaluación" }),
+  editarEvaluacion: (aulaId, id, cambios) => pedir(`${base(aulaId)}/evaluaciones/${encodeURIComponent(id)}`, json("PATCH", cambios, "la evaluación")),
+  borrarEvaluacion: (aulaId, id) => pedir(`${base(aulaId)}/evaluaciones/${encodeURIComponent(id)}`, { method: "DELETE", recurso: "la evaluación" }),
+
+  calificaciones: (aulaId) => pedir(base(aulaId) + "/calificaciones", { recurso: "las calificaciones" }),
+  guardarNota: (aulaId, datos) => pedir(base(aulaId) + "/calificaciones", json("PUT", datos, "la nota"))
+};

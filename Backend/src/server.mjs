@@ -16,6 +16,7 @@ import { createApp } from "./app.mjs";
 import { buscarDivision } from "../modules/students/catalogo.mjs";
 import repositorioPortalAlumno from "../modules/student-portal/repositorio.mjs";
 import repositorioMateriasCurso from "../modules/materias-curso/repositorio.mjs";
+import repositorioAula from "../modules/aula/repositorio.mjs";
 import { iniciarPersistencia } from "../database/persistencia.mjs";
 
 const port = appConfig.apiPort;
@@ -34,6 +35,16 @@ async function startServer() {
   if (personalRelacional) {
     const cargados = await personalRelacional.cargar(getStore());
     console.log(`Personal: ${cargados} cuentas cargadas desde las tablas relacionales`);
+  }
+
+  /* Aula Prece (piloto): con SQL Server se aseguran las tablas aula_*. */
+  if (repositorioAula.motor === "sqlserver") {
+    try {
+      await repositorioAula.preparar();
+      console.log("Aula Prece: tablas aula_* listas");
+    } catch (error) {
+      console.error(`[aula] no se pudieron preparar las tablas: ${error.message}`);
+    }
   }
 
   /* Materias por curso: con SQL Server se asegura la tabla relacional materias_curso. */

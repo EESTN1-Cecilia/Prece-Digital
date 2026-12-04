@@ -48,6 +48,8 @@ import * as notificationsController from "../modules/notifications/notifications
 import * as devicesController from "../modules/devices/devices.controller.mjs";
 import * as curriculumController from "../modules/curriculum/curriculum.controller.mjs";
 import * as materiasCursoController from "../modules/materias-curso/materias-curso.controller.mjs";
+import * as aulaController from "../modules/aula/aula.controller.mjs";
+import { requiereAulaPiloto } from "../modules/aula/piloto.mjs";
 import * as academicController from "../modules/academic/academic.controller.mjs";
 import * as academicRecordsController from "../modules/academic-records/academic-records.controller.mjs";
 import * as annualManagementController from "../modules/annual-management/annual-management.controller.mjs";
@@ -571,6 +573,27 @@ const rutasDeclaradas = [
   { method: "GET", path: "/api/v1/devices", middlewares: [verifyToken], handler: devicesController.listarDispositivos },
   { method: "DELETE", path: "/api/v1/devices/:deviceId", middlewares: [verifyToken], handler: devicesController.desasociarDispositivo },
 
+  /* Aula Prece (piloto, solo AULA_PILOTO_EMAILS): tablas aula_* en SQL Server. */
+  { method: "GET", path: "/api/v1/aula/aulas", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.misAulas },
+  { method: "POST", path: "/api/v1/aula/aulas", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.crearAulaDePrueba },
+  { method: "GET", path: "/api/v1/aula/estado", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.estado },
+  { method: "GET", path: "/api/v1/aula/aulas/:aulaId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.detalle },
+  { method: "GET", path: "/api/v1/aula/aulas/:aulaId/personas", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.personas },
+  { method: "GET", path: "/api/v1/aula/aulas/:aulaId/muro", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.muro },
+  { method: "POST", path: "/api/v1/aula/aulas/:aulaId/muro", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.publicar },
+  { method: "PATCH", path: "/api/v1/aula/aulas/:aulaId/muro/:publicacionId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.editarPublicacion },
+  { method: "DELETE", path: "/api/v1/aula/aulas/:aulaId/muro/:publicacionId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.borrarPublicacion },
+  { method: "GET", path: "/api/v1/aula/aulas/:aulaId/trabajos", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.trabajos },
+  { method: "POST", path: "/api/v1/aula/aulas/:aulaId/trabajos", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.crearTrabajo },
+  { method: "PATCH", path: "/api/v1/aula/aulas/:aulaId/trabajos/:trabajoId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.editarTrabajo },
+  { method: "DELETE", path: "/api/v1/aula/aulas/:aulaId/trabajos/:trabajoId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.borrarTrabajo },
+  { method: "GET", path: "/api/v1/aula/aulas/:aulaId/evaluaciones", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.evaluaciones },
+  { method: "POST", path: "/api/v1/aula/aulas/:aulaId/evaluaciones", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.crearEvaluacion },
+  { method: "GET", path: "/api/v1/aula/aulas/:aulaId/evaluaciones/:evaluacionId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.detalleEvaluacion },
+  { method: "PATCH", path: "/api/v1/aula/aulas/:aulaId/evaluaciones/:evaluacionId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.editarEvaluacion },
+  { method: "DELETE", path: "/api/v1/aula/aulas/:aulaId/evaluaciones/:evaluacionId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.borrarEvaluacion },
+  { method: "GET", path: "/api/v1/aula/aulas/:aulaId/calificaciones", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.calificaciones },
+  { method: "PUT", path: "/api/v1/aula/aulas/:aulaId/calificaciones", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.guardarNota },
   /* Materias por curso (SQL Server: materias_curso): ABM y carga del plan de estudios. */
   { method: "GET", path: "/api/v1/materias-curso", middlewares: [verifyToken, required(P.ACADEMICS_READ)], handler: materiasCursoController.listar },
   { method: "GET", path: "/api/v1/materias-curso/estado", middlewares: [verifyToken, required(P.ACADEMICS_READ)], handler: materiasCursoController.estado },

@@ -6,6 +6,7 @@ import { evaluateAccess, extractContext, resumenPermisos } from "./permission.se
 import { createRefreshToken, revokeRefreshToken, revokeUserSessions, rotateRefreshToken, signAccessToken } from "./token.service.mjs";
 import { studentAccountsService } from "../student-portal/student-accounts.service.mjs";
 import { DOMINIO_ALUMNOS } from "../student-portal/catalogo.mjs";
+import { funcionesPilotoDe } from "../aula/piloto.mjs";
 import { obtenerIpCliente, registrarFalloLogin, registrarLoginExitoso, revisarLogin } from "./login-throttle.service.mjs";
 
 const dummyHashPromise = bcrypt.hash("__dummy_password__", 10);
@@ -23,7 +24,8 @@ function scopesFromAssignments(assignments = []) {
 }
 
 function sessionData(user) {
-  const publicUser = userRepository.publicView(user);
+  /* funcionesPiloto: pantallas en prueba habilitadas para esta cuenta (p. ej. "aula"). */
+  const publicUser = { ...userRepository.publicView(user), funcionesPiloto: funcionesPilotoDe(user) };
   const roles = rolesFromAssignments(publicUser.assignments);
 
   return {
