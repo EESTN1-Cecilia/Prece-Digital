@@ -31,7 +31,7 @@ export const TABLAS = {
       aula_id: "INT NOT NULL",
       tipo: "NVARCHAR(20) NOT NULL",
       titulo: "NVARCHAR(200) NULL",
-      texto: "NVARCHAR(4000) NOT NULL",
+      texto: "NVARCHAR(MAX) NOT NULL",
       enlace: "NVARCHAR(500) NULL",
       fijada: "BIT NOT NULL CONSTRAINT df_aula_publicaciones_fijada DEFAULT 0",
       autor_email: "NVARCHAR(254) NOT NULL"
@@ -53,7 +53,7 @@ export const TABLAS = {
       aula_id: "INT NOT NULL",
       unidad: "NVARCHAR(120) NULL",
       titulo: "NVARCHAR(200) NOT NULL",
-      consigna: "NVARCHAR(4000) NOT NULL",
+      consigna: "NVARCHAR(MAX) NOT NULL",
       enlace: "NVARCHAR(500) NULL",
       vence_en: "DATETIME2 NULL",
       con_nota: "BIT NOT NULL CONSTRAINT df_aula_trabajos_nota DEFAULT 1",
@@ -111,10 +111,35 @@ export const TABLAS = {
     },
     indices: ["CREATE UNIQUE INDEX ux_aula_notas_actividad ON dbo.aula_notas (actividad_tipo, actividad_id, alumno_id) WHERE activo = 1"]
   }
+,
+  /* Adjuntos del muro y de los trabajos: el archivo se guarda en la base (VARBINARY),
+     no en carpetas del servidor. Se sube primero y se vincula al publicar. */
+  archivos: {
+    tabla: "aula_archivos",
+    padre: { columna: "aula_id", tabla: "aula_aulas" },
+    columnas: {
+      aula_id: "INT NOT NULL",
+      nombre: "NVARCHAR(200) NOT NULL",
+      tipo: "NVARCHAR(150) NOT NULL",
+      tamano: "INT NOT NULL",
+      contenido: "VARBINARY(MAX) NOT NULL",
+      autor_email: "NVARCHAR(254) NOT NULL",
+      publicacion_id: "INT NULL",
+      trabajo_id: "INT NULL"
+    },
+    indices: ["CREATE INDEX ix_aula_archivos_aula ON dbo.aula_archivos (aula_id) WHERE activo = 1"]
+  }
 };
 
 /* Orden de creacion: primero las tablas padre. */
-export const ORDEN = ["aulas", "publicaciones", "opcionesPublicacion", "trabajos", "evaluaciones", "preguntas", "opciones", "notas"];
+export const ORDEN = ["aulas", "publicaciones", "opcionesPublicacion", "trabajos", "evaluaciones", "preguntas", "opciones", "notas", "archivos"];
+
+/* Cambios sobre tablas que ya existen en produccion (se aplican al arrancar y son
+   idempotentes): el texto con formato del muro y las consignas pasan a NVARCHAR(MAX). */
+export const ALTERACIONES = [
+  "IF COL_LENGTH(N'dbo.aula_publicaciones', N'texto') <> -1 ALTER TABLE dbo.aula_publicaciones ALTER COLUMN texto NVARCHAR(MAX) NOT NULL;",
+  "IF COL_LENGTH(N'dbo.aula_trabajos', N'consigna') <> -1 ALTER TABLE dbo.aula_trabajos ALTER COLUMN consigna NVARCHAR(MAX) NOT NULL;"
+];
 
 /* camelCase <-> snake_case para pasar entre la API y las columnas. */
 export const aColumna = (campo) => campo.replace(/[A-Z]/g, (letra) => `_${letra.toLowerCase()}`);

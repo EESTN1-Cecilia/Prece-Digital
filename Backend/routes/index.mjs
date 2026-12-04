@@ -594,6 +594,10 @@ const rutasDeclaradas = [
   { method: "DELETE", path: "/api/v1/aula/aulas/:aulaId/evaluaciones/:evaluacionId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.borrarEvaluacion },
   { method: "GET", path: "/api/v1/aula/aulas/:aulaId/calificaciones", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.calificaciones },
   { method: "PUT", path: "/api/v1/aula/aulas/:aulaId/calificaciones", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.guardarNota },
+  /* Adjuntos (5 MB por archivo; en base64 ocupa ~4/3, mas el JSON). */
+  { method: "POST", path: "/api/v1/aula/aulas/:aulaId/archivos", middlewares: [verifyToken, requiereAulaPiloto], maxBodyBytes: 8 * 1024 * 1024, handler: aulaController.subirArchivo },
+  { method: "GET", path: "/api/v1/aula/aulas/:aulaId/archivos/:archivoId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.descargarArchivo },
+  { method: "DELETE", path: "/api/v1/aula/aulas/:aulaId/archivos/:archivoId", middlewares: [verifyToken, requiereAulaPiloto], handler: aulaController.borrarArchivo },
   /* Materias por curso (SQL Server: materias_curso): ABM y carga del plan de estudios. */
   { method: "GET", path: "/api/v1/materias-curso", middlewares: [verifyToken, required(P.ACADEMICS_READ)], handler: materiasCursoController.listar },
   { method: "GET", path: "/api/v1/materias-curso/estado", middlewares: [verifyToken, required(P.ACADEMICS_READ)], handler: materiasCursoController.estado },

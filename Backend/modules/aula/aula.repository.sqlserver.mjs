@@ -3,7 +3,7 @@
    (activo = 0). Las consultas se arman solo con columnas de la lista blanca. */
 
 import { consultar } from "../../database/sqlserver/conexion.mjs";
-import { TABLAS, ORDEN, aColumna, aCampo } from "./esquema.mjs";
+import { ALTERACIONES, TABLAS, ORDEN, aColumna, aCampo } from "./esquema.mjs";
 
 let preparado = null;
 
@@ -42,6 +42,7 @@ async function preparar() {
           await consultar(`IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'${nombreIndice}') ${indice};`);
         }
       }
+      for (const alteracion of ALTERACIONES) await consultar(alteracion);
     })().catch((error) => {
       preparado = null;
       throw error;
@@ -91,9 +92,11 @@ const repositorioSqlServer = {
     return aRegistro(fila);
   },
 
-  async listar(entidad, filtros = {}, { orden = "id" } = {}) {
+  /* `campos`: solo esas columnas (p. ej. para listar adjuntos sin traer el contenido). */
+  async listar(entidad, filtros = {}, { orden = "id", campos = null } = {}) {
     await preparar();
     const definicion = definicionDe(entidad);
+    const seleccion = campos ? [...new Set(["id", ...campos.map((campo) => columnaValida(definicion, campo))])].join(", ") : "*";
     const condiciones = ["activo = 1"];
     const parametros = {};
     let n = 0;
@@ -116,7 +119,7 @@ const repositorioSqlServer = {
     /* SQL Server rechaza una columna repetida en el ORDER BY (error 169): con orden por id va sola. */
     const columnaOrden = columnaValida(definicion, orden);
     const ordenSql = columnaOrden === "id" ? "id" : `${columnaOrden}, id`;
-    const filas = await consultar(`SELECT * FROM dbo.${definicion.tabla} WHERE ${condiciones.join(" AND ")} ORDER BY ${ordenSql}`, parametros);
+    const filas = await consultar(`SELECT ${seleccion} FROM dbo.${definicion.tabla} WHERE ${condiciones.join(" AND ")} ORDER BY ${ordenSql}`, parametros);
     return filas.map(aRegistro);
   },
 

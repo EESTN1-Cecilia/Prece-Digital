@@ -27,11 +27,12 @@ const repositorioMemoria = {
     return copia(registro);
   },
 
-  async listar(entidad, filtros = {}, { orden = "id" } = {}) {
+  async listar(entidad, filtros = {}, { orden = "id", campos = null } = {}) {
+    const elegir = (registro) => (campos ? Object.fromEntries(["id", ...campos].map((campo) => [campo, registro[campo]])) : registro);
     return [...datos.get(entidad).values()]
       .filter((registro) => registro.activo && coincide(registro, filtros))
       .sort((a, b) => (a[orden] > b[orden] ? 1 : a[orden] < b[orden] ? -1 : a.id - b.id))
-      .map(copia);
+      .map((registro) => copia(elegir(registro)));
   },
 
   async buscar(entidad, id) {

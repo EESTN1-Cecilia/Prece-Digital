@@ -112,3 +112,49 @@ export function problemaDePregunta(pregunta) {
   }
   return null;
 }
+
+/* ---------- Adjuntos ---------- */
+
+export const MAX_ARCHIVO_BYTES = 5 * 1024 * 1024;
+export const MAX_ARCHIVOS = 5;
+export const EXTENSIONES_ARCHIVO = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "jpg", "jpeg", "png", "zip"];
+export const ACEPTA_ARCHIVOS = EXTENSIONES_ARCHIVO.map((e) => `.${e}`).join(",");
+
+export function extensionDe(nombre) {
+  const partes = String(nombre ?? "").toLowerCase().split(".");
+  return partes.length > 1 ? partes.pop() : "";
+}
+
+/* Etiqueta y color del icono del archivo. */
+export function claseArchivo(nombre) {
+  const ext = extensionDe(nombre);
+  if (ext === "pdf") return { etiqueta: "PDF", tono: "pdf" };
+  if (ext === "doc" || ext === "docx") return { etiqueta: "DOC", tono: "doc" };
+  if (ext === "xls" || ext === "xlsx") return { etiqueta: "XLS", tono: "xls" };
+  if (ext === "ppt" || ext === "pptx") return { etiqueta: "PPT", tono: "ppt" };
+  if (ext === "jpg" || ext === "jpeg" || ext === "png") return { etiqueta: "IMG", tono: "img" };
+  if (ext === "zip") return { etiqueta: "ZIP", tono: "zip" };
+  return { etiqueta: "ARCH", tono: "zip" };
+}
+
+export function tamanoLegible(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+}
+
+/* Problema de un archivo antes de subirlo (null si esta bien). */
+export function problemaDeArchivo(nombre, bytes) {
+  if (!EXTENSIONES_ARCHIVO.includes(extensionDe(nombre))) return "Tipo no permitido: subí PDF, Word, Excel, PowerPoint, JPG, PNG o ZIP.";
+  if (bytes > MAX_ARCHIVO_BYTES) return `Pesa ${tamanoLegible(bytes)}: el máximo es 5 MB.`;
+  return null;
+}
+
+/* Medidas para achicar una foto: el lado mayor queda en `maximo` px. */
+export function medidasReducidas(ancho, alto, maximo = 1600) {
+  const mayor = Math.max(ancho, alto);
+  if (mayor <= maximo) return { ancho, alto };
+  const escala = maximo / mayor;
+  return { ancho: Math.round(ancho * escala), alto: Math.round(alto * escala) };
+}

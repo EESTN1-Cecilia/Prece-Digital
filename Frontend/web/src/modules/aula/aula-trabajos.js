@@ -5,20 +5,24 @@ import { AulaService } from "./aula-service.js";
 import { CUENTA_PARA, fechaCorta, localAIso, vencido } from "./aula-datos.js";
 import { Aviso, Boton, Campo, Chip, Icono, Panel, mensajeDeError } from "./aula-componentes.js";
 import { PanelCorreccion } from "./aula-correccion.js";
+import { EditorTexto, TextoRico } from "./aula-editor.js";
+import { CampoAdjuntos, ListaArchivos } from "./aula-adjuntos.js";
 
 const VACIO = { unidad: "", titulo: "", consigna: "", enlace: "", venceEn: "", conNota: true, cuentaPara: "2c", peso: "1" };
 
 function PanelNuevoTrabajo({ aula, unidades, onCerrar, onCreado }) {
   const [datos, setDatos] = useState(VACIO);
+  const [archivos, setArchivos] = useState([]);
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const poner = (campo) => (e) => setDatos((d) => ({ ...d, [campo]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const subiendo = archivos.some((a) => a.estado === "subiendo");
 
   const crear = async () => {
     setEnviando(true);
     setError(null);
     try {
-      await AulaService.crearTrabajo(aula.id, { ...datos, enlace: datos.enlace || null, venceEn: localAIso(datos.venceEn), peso: Number(datos.peso) || 1, cuentaPara: datos.conNota ? datos.cuentaPara : "ninguna" });
+      await AulaService.crearTrabajo(aula.id, { ...datos, enlace: datos.enlace || null, venceEn: localAIso(datos.venceEn), peso: Number(datos.peso) || 1, cuentaPara: datos.conNota ? datos.cuentaPara : "ninguna", archivoIds: archivos.filter((a) => a.estado === "listo").map((a) => a.id) });
       onCreado();
     } catch (err) {
       setError(mensajeDeError(err));
@@ -33,15 +37,21 @@ function PanelNuevoTrabajo({ aula, unidades, onCerrar, onCreado }) {
       titulo: "Nuevo trabajo",
       ceja: `${aula.materia} · ${aula.curso}`,
       onCerrar,
-      pie: [h(Boton, { key: "c", onClick: onCerrar }, "Cancelar"), h(Boton, { key: "p", tono: "primario", onClick: crear, disabled: enviando || !datos.titulo.trim() || !datos.consigna.trim() }, enviando ? "Publicando…" : `Publicar para ${aula.alumnos} alumnos`)]
+      pie: [h(Boton, { key: "c", onClick: onCerrar }, "Cancelar"), h(Boton, { key: "p", tono: "primario", onClick: crear, disabled: enviando || subiendo || !datos.titulo.trim() || !datos.consigna }, enviando ? "Publicando…" : subiendo ? "Subiendo archivos…" : `Publicar para ${aula.alumnos} alumnos`)]
     },
     h(
       "div",
       { className: "ap-form" },
       h(Campo, { etiqueta: "Unidad o tema", ayuda: "Agrupa los trabajos en la lista." }, h("input", { className: "ap-entrada", list: "ap-unidades", value: datos.unidad, maxLength: 120, onChange: poner("unidad") }), h("datalist", { id: "ap-unidades" }, unidades.map((u) => h("option", { key: u, value: u })))),
       h(Campo, { etiqueta: "Título" }, h("input", { className: "ap-entrada", value: datos.titulo, maxLength: 200, onChange: poner("titulo") })),
-      h(Campo, { etiqueta: "Consigna" }, h("textarea", { className: "ap-entrada", rows: 5, value: datos.consigna, maxLength: 4000, onChange: poner("consigna") })),
-      h(Campo, { etiqueta: "Enlace al material", ayuda: "Drive, PDF o video. Opcional." }, h("input", { className: "ap-entrada", type: "url", value: datos.enlace, onChange: poner("enlace") })),
+      h("div", { className: "ap-campo" }, h("span", { className: "ap-campo__etq", id: "ap-consigna-etq" }, "Consigna"), h(EditorTexto, { idEtiqueta: "ap-consigna-etq", etiqueta: "Consigna", placeholder: "Qué tienen que hacer, cómo y qué entregan…", alto: 170, onCambio: (html) => setDatos((d) => ({ ...d, consigna: html })) })),
+      h(
+        "div",
+        { className: "ap-campo" },
+        h("span", { className: "ap-campo__etq" }, "Material: enlace o archivos (opcional)"),
+        h("input", { className: "ap-entrada", type: "url", placeholder: "Enlace a Drive, YouTube o una página (https://…)", "aria-label": "Enlace al material", value: datos.enlace, onChange: poner("enlace") }),
+        h(CampoAdjuntos, { aulaId: aula.id, archivos, setArchivos })
+      ),
       h(
         "div",
         { className: "ap-form__fila" },
@@ -95,8 +105,9 @@ function TarjetaTrabajo({ trabajo, aula, onCorregir, onCambio }) {
         cerrado ? h(Chip, { tono: "gris" }, "Cerrado") : null
       )
     ),
-    h("p", { className: "ap-post__texto" }, trabajo.consigna),
+    h(TextoRico, { html: trabajo.consigna, className: "ap-post__texto" }),
     trabajo.enlace ? h("a", { className: "ap-archivo", href: trabajo.enlace, target: "_blank", rel: "noopener noreferrer" }, h(Icono, { nombre: "enlace" }), trabajo.enlace) : null,
+    h(ListaArchivos, { aulaId: aula.id, archivos: trabajo.archivos }),
     h(
       "div",
       { className: "ap-trabajo__pie" },
