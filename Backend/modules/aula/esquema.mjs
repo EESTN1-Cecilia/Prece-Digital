@@ -24,6 +24,8 @@ export const TABLAS = {
       /* Encabezado personalizable (NULL = valor por defecto). */
       icono: "NVARCHAR(30) NULL",
       portada: "NVARCHAR(30) NULL",
+      portada_imagen: "NVARCHAR(MAX) NULL",
+      icono_imagen: "NVARCHAR(MAX) NULL",
       nombre_visible: "NVARCHAR(120) NULL",
       frase: "NVARCHAR(160) NULL",
       muestra_docente: "BIT NULL",
@@ -174,6 +176,8 @@ export const ALTERACIONES = [
   /* Encabezado del aula. */
   "IF COL_LENGTH(N'dbo.aula_aulas', N'icono') IS NULL ALTER TABLE dbo.aula_aulas ADD icono NVARCHAR(30) NULL;",
   "IF COL_LENGTH(N'dbo.aula_aulas', N'portada') IS NULL ALTER TABLE dbo.aula_aulas ADD portada NVARCHAR(30) NULL;",
+  "IF COL_LENGTH(N'dbo.aula_aulas', N'portada_imagen') IS NULL ALTER TABLE dbo.aula_aulas ADD portada_imagen NVARCHAR(MAX) NULL;",
+  "IF COL_LENGTH(N'dbo.aula_aulas', N'icono_imagen') IS NULL ALTER TABLE dbo.aula_aulas ADD icono_imagen NVARCHAR(MAX) NULL;",
   "IF COL_LENGTH(N'dbo.aula_aulas', N'nombre_visible') IS NULL ALTER TABLE dbo.aula_aulas ADD nombre_visible NVARCHAR(120) NULL;",
   "IF COL_LENGTH(N'dbo.aula_aulas', N'frase') IS NULL ALTER TABLE dbo.aula_aulas ADD frase NVARCHAR(160) NULL;",
   "IF COL_LENGTH(N'dbo.aula_aulas', N'muestra_docente') IS NULL ALTER TABLE dbo.aula_aulas ADD muestra_docente BIT NULL;",

@@ -30,7 +30,8 @@ const TRAZOS = {
   ojo: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z",
   lista: "M4 6h16M4 12h16M4 18h16",
   categorias: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-  plegar: "M6 9l6 6 6-6"
+  plegar: "M6 9l6 6 6-6",
+  subir: "M12 16V4M7 9l5-5 5 5M4 20h16"
 };
 
 export function Icono({ nombre, className = "ap-ico" }) {

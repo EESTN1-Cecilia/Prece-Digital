@@ -14,7 +14,7 @@ import CalificacionesAula from "./aula-calificaciones.js";
 
 const VISTAS = { muro: MuroAula, trabajos: TrabajosAula, evaluaciones: EvaluacionesAula, personas: PersonasAula, calificaciones: CalificacionesAula };
 
-function Riel({ aula, seccion, trabajosAbiertos }) {
+function Riel({ aula, seccion, trabajosAbiertos, alumno, onAlumno }) {
   const grupos = [...new Set(SECCIONES.map((s) => s.grupo))];
   const sub = [aula.orientacion, aula.turno ? aula.turno[0].toUpperCase() + aula.turno.slice(1) : null].filter(Boolean).join(" · ") || (aula.dePrueba ? "Aula de prueba" : "");
   return h(
@@ -40,6 +40,13 @@ function Riel({ aula, seccion, trabajosAbiertos }) {
         )
       )
     ]),
+    h("p", { className: "ap-riel__grupo" }, "Vista previa"),
+    h(
+      "button",
+      { type: "button", className: `ap-riel__alumno${alumno ? " is-on" : ""}`, "aria-pressed": alumno, onClick: () => onAlumno(!alumno) },
+      h(Icono, { nombre: "ojo" }),
+      "Vista del alumno"
+    ),
     h("div", { className: "ap-riel__pie" }, h("b", null, "Aula en prueba"), "Las notas que cargues acá quedan en el aula: todavía no pasan a la planilla de calificaciones.")
   );
 }
@@ -49,6 +56,17 @@ export default function AulaView({ aulaId, seccion: seccionPedida }) {
   const [aula, setAula] = useState(null);
   const [error, setError] = useState(null);
   const [trabajosAbiertos, setTrabajosAbiertos] = useState(0);
+  const [alumno, setAlumno] = useState(false);
+
+  useEffect(() => {
+    setAlumno(false);
+  }, [aulaId]);
+
+  /* La vista del alumno es la del muro: si se pide desde otra seccion, se pasa al muro. */
+  const pedirAlumno = (valor) => {
+    setAlumno(valor);
+    if (valor && seccion !== "muro") window.location.hash = `#/aula/${encodeURIComponent(aulaId)}/muro`;
+  };
 
   const cargar = useCallback(async () => {
     setError(null);
@@ -72,7 +90,7 @@ export default function AulaView({ aulaId, seccion: seccionPedida }) {
   return h(
     "div",
     { className: "ap-pagina ap-pagina--aula" },
-    h(Riel, { aula, seccion, trabajosAbiertos }),
-    h("main", { className: "ap-zona" }, h(Vista, { key: `${aulaId}-${seccion}`, aula, aulaId, onCambio: cargar }))
+    h(Riel, { aula, seccion, trabajosAbiertos, alumno, onAlumno: pedirAlumno }),
+    h("main", { className: "ap-zona" }, h(Vista, { key: `${aulaId}-${seccion}`, aula, aulaId, onCambio: cargar, alumno: alumno && seccion === "muro", onAlumno: setAlumno }))
   );
 }

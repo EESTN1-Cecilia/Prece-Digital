@@ -264,12 +264,27 @@ test("muro: orden manual, edición con fecha, recordatorio con fecha y encabezad
 
   /* Encabezado: valores por defecto y personalización. */
   const inicial = (await pedir("GET", ruta, docente)).cuerpo.data.encabezado;
-  assert.deepEqual(inicial, { icono: "libro", portada: "prece", nombre: "Dibujo", frase: "", mostrar: { docente: true, curso: true, companeros: true, vencimiento: false } });
+  assert.deepEqual(inicial, { portadaImagen: null, iconoImagen: null, conPortadaPropia: false, conIconoPropio: false, icono: "libro", portada: "prece", nombre: "Dibujo", frase: "", mostrar: { docente: true, curso: true, companeros: true, vencimiento: false } });
   const cambio = await pedir("PATCH", `${ruta}/encabezado`, docente, { icono: "palette", portada: "aurora", nombre: "Arte y diseño", frase: "Creá y expresá", mostrar: { docente: false, vencimiento: true } });
   assert.equal(cambio.status, 200, JSON.stringify(cambio.cuerpo));
   const personalizado = (await pedir("GET", ruta, docente)).cuerpo.data.encabezado;
-  assert.deepEqual(personalizado, { icono: "palette", portada: "aurora", nombre: "Arte y diseño", frase: "Creá y expresá", mostrar: { docente: false, curso: true, companeros: true, vencimiento: true } });
+  assert.deepEqual(personalizado, { portadaImagen: null, iconoImagen: null, conPortadaPropia: false, conIconoPropio: false, icono: "palette", portada: "aurora", nombre: "Arte y diseño", frase: "Creá y expresá", mostrar: { docente: false, curso: true, companeros: true, vencimiento: true } });
   assert.equal((await pedir("PATCH", `${ruta}/encabezado`, docente, { icono: "inexistente" })).status, 422);
   assert.equal((await pedir("PATCH", `${ruta}/encabezado`, docente, { portada: "inexistente" })).status, 422);
+  /* Imagen propia: solo data URL de imagen; se ve en el detalle y se puede quitar. */
+  const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  assert.equal((await pedir("PATCH", `${ruta}/encabezado`, docente, { portadaImagen: pixel, iconoImagen: pixel })).status, 200);
+  const conImagen = (await pedir("GET", ruta, docente)).cuerpo.data.encabezado;
+  assert.equal(conImagen.portadaImagen, pixel);
+  assert.equal(conImagen.conIconoPropio, true);
+  const listado = (await pedir("GET", "/api/v1/aula/aulas", docente)).cuerpo.data.find((a) => a.id === aula.id);
+  assert.equal(listado.encabezado.portadaImagen, null, "el listado no carga las imágenes");
+  assert.equal(listado.encabezado.conPortadaPropia, true);
+  for (const malo of ["javascript:alert(1)", "data:text/html;base64,PGI+", "data:image/svg+xml;base64,PHN2Zz4=", `data:image/png;base64,${"A".repeat(400000)}`, 5]) {
+    assert.equal((await pedir("PATCH", `${ruta}/encabezado`, docente, { portadaImagen: malo })).status, 422, String(malo).slice(0, 30));
+  }
+  assert.equal((await pedir("PATCH", `${ruta}/encabezado`, docente, { portadaImagen: null })).status, 200);
+  assert.equal((await pedir("GET", ruta, docente)).cuerpo.data.encabezado.portadaImagen, null);
+  assert.equal((await pedir("PATCH", `${ruta}/encabezado`, docente, { icono: "cohete", portada: "olasdobles" })).status, 200, "íconos y portadas nuevos");
   assert.equal((await pedir("PATCH", `${ruta}/encabezado`, ajeno, { nombre: "x" })).status, 403, "fuera del piloto no entra");
 });
