@@ -568,7 +568,9 @@ const aulaService = {
       nota = Number(String(body.nota).replace(",", "."));
       if (!Number.isFinite(nota) || nota < 1 || nota > 10) errores.push({ field: "nota", message: "La nota va de 1 a 10." });
     }
-    const devolucion = texto(body?.devolucion, { campo: "devolucion", max: 2000 }, errores);
+    /* La devolucion lleva formato (mini editor): se guarda solo el HTML permitido y hasta 2.000 caracteres visibles. */
+    const devolucion = textoConFormato(body?.devolucion, { campo: "devolucion" }, errores);
+    if (devolucion && textoVisible(devolucion).length > 2000) errores.push({ field: "devolucion", message: "La devolución admite hasta 2.000 caracteres." });
     cortarSiHayErrores(errores);
     const entidad = actividadTipo === "trabajo" ? "trabajos" : "evaluaciones";
     await propiaDeAula(entidad, actividadId, aula);

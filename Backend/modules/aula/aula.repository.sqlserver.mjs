@@ -83,7 +83,9 @@ const repositorioSqlServer = {
     const columnas = [];
     const parametros = {};
     Object.entries(campos).forEach(([campo, valor], indice) => {
-      if (valor === undefined) return;
+      /* Un NULL se omite: las columnas opcionales quedan en NULL solas. Mandarlo como parametro hace que
+         el driver lo tipee como texto y SQL Server no lo convierte a VARBINARY (el contenido de los adjuntos viejos). */
+      if (valor === undefined || valor === null) return;
       columnas.push(columnaValida(definicion, campo));
       parametros[`p${indice}`] = typeof valor === "boolean" ? (valor ? 1 : 0) : valor;
     });

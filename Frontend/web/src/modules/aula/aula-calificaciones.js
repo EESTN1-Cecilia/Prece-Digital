@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { h } from "../../layouts/site-layout.js";
 import { LoadingState, ErrorState } from "../../components/common/state-handlers.js";
 import { AulaService } from "./aula-service.js";
-import { fechaCorta, formatoNota, nombreAlumno, promedioColumna, tonoNota } from "./aula-datos.js";
+import { fechaCorta, formatoNota, nombreAlumno, promedioColumna, textoPlano, tonoNota } from "./aula-datos.js";
 import { Chip, Icono, mensajeDeError } from "./aula-componentes.js";
 import { PanelCorreccion } from "./aula-correccion.js";
 
@@ -10,7 +10,7 @@ function Casillero({ registro }) {
   const tono = tonoNota(registro);
   if (tono === "vacio") return h("span", { className: "ap-nota-cel ap-nota-cel--vacio", "aria-label": "Sin cargar" }, "·");
   if (registro.estado === "sin_entregar") return h("span", { className: "ap-nota-cel ap-nota-cel--alerta", title: "Sin entregar (cuenta como 1)" }, "✕");
-  return h("span", { className: `ap-nota-cel ap-nota-cel--${tono}`, title: registro.devolucion ?? undefined }, registro.nota === null ? "…" : formatoNota(registro.nota));
+  return h("span", { className: `ap-nota-cel ap-nota-cel--${tono}`, title: textoPlano(registro.devolucion) || undefined }, registro.nota === null ? "…" : formatoNota(registro.nota));
 }
 
 export default function CalificacionesAula({ aula }) {

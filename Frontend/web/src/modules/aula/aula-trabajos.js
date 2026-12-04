@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { h } from "../../layouts/site-layout.js";
 import { LoadingState, ErrorState } from "../../components/common/state-handlers.js";
 import { AulaService } from "./aula-service.js";
-import { CUENTA_PARA, fechaCorta, localAIso, vencido } from "./aula-datos.js";
+import { CUENTA_PARA, diasParaFecha, fechaCorta, localAIso, porcentaje, textoPlazo, vencido } from "./aula-datos.js";
 import { Aviso, Boton, Campo, Chip, Icono, Panel, mensajeDeError } from "./aula-componentes.js";
-import { PanelCorreccion } from "./aula-correccion.js";
+import { SeccionCorreccion } from "./aula-correccion.js";
 import { EditorTexto, TextoRico } from "./aula-editor.js";
 import { CampoAdjuntos, ListaArchivos } from "./aula-adjuntos.js";
 
@@ -65,12 +65,21 @@ function PanelNuevoTrabajo({ aula, unidades, onCerrar, onCreado }) {
   );
 }
 
-function TarjetaTrabajo({ trabajo, aula, onCorregir, onCambio }) {
+function Dato({ valor, texto, tono }) {
+  return h("div", { className: `ap-dato${tono ? ` ap-dato--${tono}` : ""}` }, h("b", null, valor), h("span", null, texto));
+}
+
+function TarjetaTrabajo({ trabajo, aula, onCambio }) {
   const [error, setError] = useState(null);
+  const [corrigiendo, setCorrigiendo] = useState(false);
   const cerrado = trabajo.estado === "cerrado";
   const atrasado = !cerrado && vencido(trabajo.venceEn);
-  const entregados = trabajo.entregados + trabajo.tarde;
-  const pct = trabajo.alumnos ? Math.round((entregados / trabajo.alumnos) * 100) : 0;
+  const entregaron = trabajo.entregados + trabajo.tarde;
+  const faltan = Math.max(0, trabajo.alumnos - entregaron);
+  const pctEntregas = porcentaje(entregaron, trabajo.alumnos);
+  const pctNotas = porcentaje(Math.min(trabajo.corregidos, entregaron), trabajo.alumnos);
+  const sinCorregir = Math.max(0, entregaron - trabajo.corregidos);
+  const plazo = !cerrado && trabajo.venceEn ? textoPlazo(diasParaFecha(trabajo.venceEn)) : "";
 
   const cambiarEstado = async () => {
     try {
@@ -92,17 +101,16 @@ function TarjetaTrabajo({ trabajo, aula, onCorregir, onCambio }) {
 
   return h(
     "article",
-    { className: `ap-card ap-trabajo${cerrado ? " ap-trabajo--cerrado" : ""}` },
+    { className: `ap-card ap-trabajo${cerrado ? " ap-trabajo--cerrado" : ""}${corrigiendo ? " ap-trabajo--corrigiendo" : ""}` },
     h(
       "div",
       { className: "ap-entre" },
-      h("h3", null, trabajo.titulo),
+      h("div", null, h("h3", null, trabajo.titulo), h("p", { className: "ap-mut ap-trabajo__meta" }, [trabajo.creadoEn ? `Publicado ${fechaCorta(trabajo.creadoEn)}` : null].filter(Boolean).join(" · "), h("span", { className: cerrado ? "ap-estado ap-estado--cerrado" : "ap-estado ap-estado--abierto" }, cerrado ? "● Entregas cerradas" : "● Abierto a entregas"))),
       h(
         "div",
         { className: "ap-fila ap-fila--chips" },
         trabajo.venceEn ? h(Chip, { tono: atrasado ? "alerta" : "gris" }, h(Icono, { nombre: "reloj", className: "ap-ico ap-ico--chip" }), `Vence ${fechaCorta(trabajo.venceEn)}`) : h(Chip, { tono: "gris" }, "Sin fecha"),
-        trabajo.conNota ? h(Chip, { tono: "indigo" }, `Nota · peso ${trabajo.peso}`) : h(Chip, { tono: "gris" }, "Sin nota"),
-        cerrado ? h(Chip, { tono: "gris" }, "Cerrado") : null
+        trabajo.conNota ? h(Chip, { tono: "indigo" }, `Nota · peso ${trabajo.peso}`) : h(Chip, { tono: "gris" }, "Sin nota")
       )
     ),
     h(TextoRico, { html: trabajo.consigna, className: "ap-post__texto" }),
@@ -110,22 +118,33 @@ function TarjetaTrabajo({ trabajo, aula, onCorregir, onCambio }) {
     h(ListaArchivos, { aulaId: aula.id, archivos: trabajo.archivos }),
     h(
       "div",
+      { className: "ap-datos" },
+      h(Dato, { valor: entregaron, texto: "Entregaron" }),
+      trabajo.conNota ? h(Dato, { valor: trabajo.corregidos, texto: "Con nota", tono: "indigo" }) : null,
+      trabajo.conNota ? h(Dato, { valor: sinCorregir, texto: "Sin corregir", tono: sinCorregir ? "alerta" : undefined }) : null,
+      h(Dato, { valor: faltan, texto: "Faltan entregar" }),
+      trabajo.tarde ? h(Dato, { valor: trabajo.tarde, texto: "Entregaron tarde", tono: "aviso" }) : null
+    ),
+    h(
+      "div",
       { className: "ap-trabajo__pie" },
       h(
         "div",
         { className: "ap-progreso" },
-        h("div", { className: "ap-barra", role: "img", "aria-label": `${entregados} de ${trabajo.alumnos} entregaron` }, h("i", { style: { width: `${pct}%` } })),
-        h("span", { className: "ap-mut" }, `${entregados} de ${trabajo.alumnos} entregaron · ${trabajo.corregidos} con nota${trabajo.sinEntregar ? ` · ${trabajo.sinEntregar} sin entregar` : ""}`)
+        h("div", { className: "ap-entre ap-progreso__cab" }, h("b", null, `Entregas: ${entregaron} de ${trabajo.alumnos} · ${pctEntregas} %`), plazo ? h("span", { className: atrasado ? "ap-progreso__plazo ap-progreso__plazo--alerta" : "ap-progreso__plazo" }, plazo) : null),
+        h("div", { className: "ap-barra ap-barra--doble", role: "img", "aria-label": `${entregaron} de ${trabajo.alumnos} entregaron, ${trabajo.corregidos} con nota` }, h("i", { className: "ap-barra__entregas", style: { width: `${pctEntregas}%` } }), h("i", { className: "ap-barra__notas", style: { width: `${pctNotas}%` } })),
+        h("span", { className: "ap-leyenda" }, trabajo.conNota ? h("span", null, h("i", { className: "ap-leyenda__punto ap-leyenda__punto--nota" }), `Con nota ${trabajo.corregidos}`) : null, h("span", null, h("i", { className: "ap-leyenda__punto ap-leyenda__punto--entrega" }), trabajo.conNota ? `Entregado sin corregir ${sinCorregir}` : `Entregaron ${entregaron}`), h("span", null, h("i", { className: "ap-leyenda__punto" }), `Faltan ${faltan}`))
       ),
       h(
         "div",
         { className: "ap-fila" },
         h(Boton, { chico: true, onClick: cambiarEstado }, cerrado ? "Reabrir" : "Cerrar entregas"),
         h("button", { type: "button", className: "ap-icono-btn ap-icono-btn--peligro", onClick: borrar, title: "Borrar trabajo", "aria-label": `Borrar ${trabajo.titulo}` }, h(Icono, { nombre: "borrar" })),
-        trabajo.conNota ? h(Boton, { chico: true, tono: "primario", onClick: () => onCorregir(trabajo) }, "Corregir") : null
+        trabajo.conNota ? h(Boton, { chico: true, tono: "primario", onClick: () => setCorrigiendo((v) => !v), "aria-expanded": corrigiendo }, corrigiendo ? "Corregir ▴" : "Corregir ▾") : null
       )
     ),
-    h(Aviso, null, error)
+    h(Aviso, null, error),
+    corrigiendo ? h(SeccionCorreccion, { aula, actividad: { tipo: "trabajo", id: trabajo.id, titulo: trabajo.titulo }, onCambio, onCerrar: () => setCorrigiendo(false) }) : null
   );
 }
 
@@ -133,7 +152,6 @@ export default function TrabajosAula({ aula, onCambio }) {
   const [trabajos, setTrabajos] = useState(null);
   const [error, setError] = useState(null);
   const [nuevo, setNuevo] = useState(false);
-  const [corrigiendo, setCorrigiendo] = useState(null);
   const [filtro, setFiltro] = useState("abiertos");
 
   const cargar = useCallback(async () => {
@@ -173,9 +191,8 @@ export default function TrabajosAula({ aula, onCambio }) {
       [["abiertos", `Abiertos ${abiertos}`], ["cerrados", `Cerrados ${(trabajos?.length ?? 0) - abiertos}`], ["todos", "Todos"]].map(([id, t]) => h("button", { key: id, type: "button", role: "tab", "aria-selected": filtro === id, className: filtro === id ? "is-on" : "", onClick: () => setFiltro(id) }, t))
     ),
     error ? h(ErrorState, { mensaje: error, onRetry: cargar }) : !trabajos ? h(LoadingState, null) : visibles.length
-      ? grupos.map((grupo) => h("div", { key: grupo, className: "ap-unidad" }, h("p", { className: "ap-tit-sec" }, grupo), h("div", { className: "ap-lista" }, visibles.filter((t) => (t.unidad || "Sin unidad") === grupo).map((t) => h(TarjetaTrabajo, { key: t.id, trabajo: t, aula, onCorregir: setCorrigiendo, onCambio: refrescar })))))
+      ? grupos.map((grupo) => h("div", { key: grupo, className: "ap-unidad" }, h("p", { className: "ap-tit-sec" }, grupo), h("div", { className: "ap-lista" }, visibles.filter((t) => (t.unidad || "Sin unidad") === grupo).map((t) => h(TarjetaTrabajo, { key: t.id, trabajo: t, aula, onCambio: refrescar })))))
       : h("div", { className: "ap-vacio" }, h("strong", null, filtro === "abiertos" ? "No hay trabajos abiertos" : "No hay trabajos acá"), h("span", null, "Publicá uno con «Nuevo trabajo»: llega a todo el curso con su fecha de entrega."), h(Boton, { tono: "primario", icono: "mas", onClick: () => setNuevo(true) }, "Nuevo trabajo")),
-    nuevo ? h(PanelNuevoTrabajo, { aula, unidades, onCerrar: () => setNuevo(false), onCreado: () => { setNuevo(false); setFiltro("abiertos"); refrescar(); } }) : null,
-    corrigiendo ? h(PanelCorreccion, { aula, actividad: { tipo: "trabajo", id: corrigiendo.id, titulo: corrigiendo.titulo }, onCerrar: () => setCorrigiendo(null), onCambio: cargar }) : null
+    nuevo ? h(PanelNuevoTrabajo, { aula, unidades, onCerrar: () => setNuevo(false), onCreado: () => { setNuevo(false); setFiltro("abiertos"); refrescar(); } }) : null
   );
 }

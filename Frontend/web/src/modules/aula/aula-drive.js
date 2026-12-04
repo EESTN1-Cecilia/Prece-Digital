@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { h } from "../../layouts/site-layout.js";
 import { useUsuarioActual } from "../../estado/index.js";
 import { LoadingState, ErrorState } from "../../components/common/state-handlers.js";
+import { Boton as BotonBase, Modal } from "../../components/ui/index.js";
 import { AulaService } from "./aula-service.js";
 import { Aviso, Boton, Chip, mensajeDeError } from "./aula-componentes.js";
 import { iniciales, resultadoEnUrl, textoDeMotivo } from "./aula-datos.js";
@@ -121,9 +122,11 @@ export function conDrive(Vista) {
   return VistaConDrive;
 }
 
-/* Tarjeta de Mis aulas: estado de la conexion y boton para desconectar. */
+/* Tarjeta de Mis aulas: estado de la conexion y boton para desconectar. Antes de desconectar
+   avisa que sin Drive no se pueden subir adjuntos. */
 export function TarjetaDrive() {
   const drive = useDrive();
+  const [confirmando, setConfirmando] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
   if (!drive) return null;
@@ -136,6 +139,7 @@ export function TarjetaDrive() {
     } catch (err) {
       setError(mensajeDeError(err));
       setTrabajando(false);
+      setConfirmando(false);
     }
   };
 
@@ -143,9 +147,22 @@ export function TarjetaDrive() {
     "div",
     { className: "ap-drive__tarjeta" },
     h("p", { className: "ap-tit-sec" }, "Tu Google Drive"),
-    h("div", { className: "ap-entre" }, h(Chip, { tono: "ok" }, "● Drive conectado"), h("button", { type: "button", className: "ap-drive__soltar", onClick: desconectar, disabled: trabajando }, trabajando ? "Desconectando…" : "Desconectar")),
+    h("div", { className: "ap-entre" }, h(Chip, { tono: "ok" }, "● Drive conectado"), h("button", { type: "button", className: "ap-drive__soltar", onClick: () => setConfirmando(true), disabled: trabajando }, trabajando ? "Desconectando…" : "Desconectar")),
     h("p", { className: "ap-mut" }, `${drive.estado.googleEmail} · carpeta «Prece Digital»`),
     drive.resultado?.ok ? h(Aviso, { tono: "ok" }, "Listo: tu Drive quedó conectado.") : null,
-    h(Aviso, null, error)
+    h(Aviso, null, error),
+    h(
+      Modal,
+      {
+        abierto: confirmando,
+        titulo: "¿Desconectar tu Google Drive?",
+        tamano: "medio",
+        onCerrar: () => !trabajando && setConfirmando(false),
+        acciones: h("div", { className: "ap-drive__acciones-dialogo" }, h(BotonBase, { variante: "contorno", onClick: () => setConfirmando(false), disabled: trabajando }, "Cancelar"), h(BotonBase, { onClick: desconectar, disabled: trabajando }, trabajando ? "Desconectando…" : "Sí, desconectar"))
+      },
+      h("p", null, "Se desconecta ", h("b", null, drive.estado.googleEmail), " de Aula Prece."),
+      h("div", { className: "ap-drive__aviso" }, h("p", null, h("b", null, "Vas a perder la posibilidad de subir archivos adjuntos"), " al muro, a los trabajos y a las evaluaciones hasta que lo vuelvas a conectar. Mientras tanto no vas a poder entrar a tus aulas: se te va a pedir conectar de nuevo.")),
+      h("ul", { className: "ap-drive__aviso-lista" }, h("li", null, "Los archivos que ya subiste siguen en tu Drive y tus alumnos pueden abrirlos."), h("li", null, "Podés volver a conectarlo cuando quieras."))
+    )
   );
 }
