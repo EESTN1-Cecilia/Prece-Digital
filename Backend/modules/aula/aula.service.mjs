@@ -12,7 +12,8 @@ import studentRepository from "../students/students.repository.mjs";
 import { DIVISIONES_CATALOGO, buscarDivision } from "../students/catalogo.mjs";
 import { alcanceDe, claveCurso } from "../preceptor-assignments/alcance.mjs";
 import { esMateriaDeTaller } from "../../../Shared/src/materias-taller.mjs";
-import { errorDeValidacion, noEncontrado } from "../../utils/api-error.mjs";
+import { MAX_HTML, htmlSeguro, textoVisible } from "../../../Shared/src/html-seguro.mjs";
+import { conflicto, errorDeValidacion, noEncontrado } from "../../utils/api-error.mjs";
 
 const TIPOS_PUBLICACION = ["anuncio", "recordatorio", "pregunta", "material"];
 const ESTADOS_TRABAJO = ["publicado", "cerrado"];
@@ -21,6 +22,25 @@ const ESTADOS_EVALUACION = ["programada", "abierta", "cerrada"];
 const TIPOS_PREGUNTA = ["opcion", "vf", "corta", "desarrollo"];
 const CUENTA_PARA = ["1c", "2c", "intensificacion", "ninguna"];
 const ESTADOS_NOTA = ["entregado", "tarde", "sin_entregar", "corregido"];
+
+/* Adjuntos: 5 MB por archivo y hasta 5 por publicacion o trabajo. El tipo sale de la
+   extension y se confirma con la firma del contenido (no se confia en lo que dice el navegador). */
+export const MAX_ARCHIVO_BYTES = 5 * 1024 * 1024;
+export const MAX_ARCHIVOS = 5;
+const TIPOS_ARCHIVO = {
+  pdf: { tipo: "application/pdf", firma: [0x25, 0x50, 0x44, 0x46] },
+  doc: { tipo: "application/msword", firma: [0xd0, 0xcf, 0x11, 0xe0] },
+  docx: { tipo: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", firma: [0x50, 0x4b] },
+  xls: { tipo: "application/vnd.ms-excel", firma: [0xd0, 0xcf, 0x11, 0xe0] },
+  xlsx: { tipo: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", firma: [0x50, 0x4b] },
+  ppt: { tipo: "application/vnd.ms-powerpoint", firma: [0xd0, 0xcf, 0x11, 0xe0] },
+  pptx: { tipo: "application/vnd.openxmlformats-officedocument.presentationml.presentation", firma: [0x50, 0x4b] },
+  jpg: { tipo: "image/jpeg", firma: [0xff, 0xd8, 0xff] },
+  jpeg: { tipo: "image/jpeg", firma: [0xff, 0xd8, 0xff] },
+  png: { tipo: "image/png", firma: [0x89, 0x50, 0x4e, 0x47] },
+  zip: { tipo: "application/zip", firma: [0x50, 0x4b] }
+};
+const CAMPOS_ARCHIVO = ["nombre", "tipo", "tamano", "publicacionId", "trabajoId"];
 
 const emailDe = (user) => String(user?.email ?? "").trim().toLowerCase();
 const soloDigitos = (valor) => String(valor ?? "").replace(/\D/g, "");
@@ -68,6 +88,55 @@ function enlace(valor, errores) {
   const limpio = texto(valor, { campo: "enlace", max: 500 }, errores);
   if (limpio && !/^https?:\/\//i.test(limpio)) errores.push({ field: "enlace", message: "El enlace tiene que empezar con http:// o https://." });
   return limpio;
+}
+
+/* Texto con formato (muro y consignas): se guarda solo el HTML permitido. */
+function textoConFormato(valor, { campo, obligatorio = false, mensaje }, errores) {
+  const html = htmlSeguro(valor ?? "");
+  const visible = textoVisible(html);
+  if (obligatorio && !visible) {
+    errores.push({ field: campo, message: mensaje ?? "Este campo es obligatorio." });
+    return null;
+  }
+  if (html.length > MAX_HTML || visible.length > 8000) {
+    errores.push({ field: campo, message: "El texto es demasiado largo (hasta 8.000 caracteres)." });
+    return null;
+  }
+  return visible ? html : null;
+}
+
+const vistaArchivo = (a) => ({ id: String(a.id), nombre: a.nombre, tipo: a.tipo, tamano: Number(a.tamano) });
+
+/* Adjuntos que se van a vincular: del aula, sin vincular todavia y como mucho MAX_ARCHIVOS. */
+async function archivosParaVincular(aula, ids, errores) {
+  const lista = [...new Set((Array.isArray(ids) ? ids : []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+  if (lista.length === 0) return [];
+  if (lista.length > MAX_ARCHIVOS) {
+    errores.push({ field: "archivoIds", message: `Podés adjuntar hasta ${MAX_ARCHIVOS} archivos.` });
+    return [];
+  }
+  const encontrados = await repositorio.listar("archivos", { aulaId: aula.id, id: lista }, { campos: CAMPOS_ARCHIVO });
+  if (encontrados.length !== lista.length || encontrados.some((a) => a.publicacionId || a.trabajoId)) {
+    errores.push({ field: "archivoIds", message: "Algún archivo adjunto ya no está disponible. Volvé a subirlo." });
+    return [];
+  }
+  return encontrados;
+}
+
+async function vincularArchivos(archivos, destino) {
+  for (const archivo of archivos) await repositorio.actualizar("archivos", archivo.id, destino);
+}
+
+async function archivosDe(aula, campo) {
+  const lista = await repositorio.listar("archivos", { aulaId: aula.id }, { campos: CAMPOS_ARCHIVO });
+  const por = new Map();
+  for (const archivo of lista) {
+    const clave = archivo[campo];
+    if (!clave) continue;
+    if (!por.has(Number(clave))) por.set(Number(clave), []);
+    por.get(Number(clave)).push(vistaArchivo(archivo));
+  }
+  return por;
 }
 
 function cortarSiHayErrores(errores) {
@@ -265,8 +334,9 @@ const aulaService = {
     const aula = await aulaPropia(user, aulaId);
     const publicaciones = await repositorio.listar("publicaciones", { aulaId: aula.id });
     const opciones = await repositorio.listar("opcionesPublicacion", { publicacionId: publicaciones.filter((p) => p.tipo === "pregunta").map((p) => p.id) }, { orden: "orden" });
+    const adjuntos = await archivosDe(aula, "publicacionId");
     const data = publicaciones
-      .map((p) => ({ ...p, id: String(p.id), opciones: opciones.filter((o) => o.publicacionId === p.id).map((o) => o.texto) }))
+      .map((p) => ({ ...p, id: String(p.id), texto: htmlSeguro(p.texto), opciones: opciones.filter((o) => o.publicacionId === p.id).map((o) => o.texto), archivos: adjuntos.get(Number(p.id)) ?? [] }))
       .sort((a, b) => Number(b.fijada) - Number(a.fijada) || String(b.creadoEn).localeCompare(String(a.creadoEn)));
     return { statusCode: 200, body: { data } };
   },
@@ -276,8 +346,9 @@ const aulaService = {
     const errores = [];
     const tipo = enLista(body?.tipo, TIPOS_PUBLICACION, "tipo", errores, { porDefecto: "anuncio" });
     const titulo = texto(body?.titulo, { campo: "titulo", max: 200 }, errores);
-    const cuerpo = texto(body?.texto, { campo: "texto", max: 4000, obligatorio: true }, errores);
+    const cuerpo = textoConFormato(body?.texto, { campo: "texto", obligatorio: true, mensaje: "Escribí algo para publicar." }, errores);
     const link = enlace(body?.enlace, errores);
+    const archivos = await archivosParaVincular(aula, body?.archivoIds, errores);
     const opciones = tipo === "pregunta" ? (Array.isArray(body?.opciones) ? body.opciones : []).map((o) => String(o ?? "").trim()).filter(Boolean) : [];
     if (tipo === "pregunta" && (opciones.length < 2 || opciones.length > 6)) errores.push({ field: "opciones", message: "Una pregunta rápida lleva de 2 a 6 opciones." });
     if (opciones.some((o) => o.length > 200)) errores.push({ field: "opciones", message: "Cada opción puede tener hasta 200 caracteres." });
@@ -286,7 +357,8 @@ const aulaService = {
     for (const [orden, textoOpcion] of opciones.entries()) {
       await repositorio.crear("opcionesPublicacion", { publicacionId: publicacion.id, orden, texto: textoOpcion });
     }
-    return { statusCode: 201, body: { data: { ...publicacion, id: String(publicacion.id), opciones } } };
+    await vincularArchivos(archivos, { publicacionId: publicacion.id });
+    return { statusCode: 201, body: { data: { ...publicacion, id: String(publicacion.id), opciones, archivos: archivos.map(vistaArchivo) } } };
   },
 
   async editarPublicacion(user, aulaId, publicacionId, body) {
@@ -310,11 +382,14 @@ const aulaService = {
     const aula = await aulaPropia(user, aulaId);
     const [trabajos, notas] = await Promise.all([repositorio.listar("trabajos", { aulaId: aula.id }), repositorio.listar("notas", { aulaId: aula.id, actividadTipo: "trabajo" })]);
     const total = alumnosDelAula(aula).length;
+    const adjuntos = await archivosDe(aula, "trabajoId");
     const data = trabajos.map((t) => {
       const propias = notas.filter((n) => Number(n.actividadId) === t.id);
       return {
         ...t,
         id: String(t.id),
+        consigna: htmlSeguro(t.consigna),
+        archivos: adjuntos.get(Number(t.id)) ?? [],
         alumnos: total,
         entregados: propias.filter((n) => ["entregado", "corregido"].includes(n.estado)).length,
         tarde: propias.filter((n) => n.estado === "tarde").length,
@@ -332,7 +407,7 @@ const aulaService = {
       aulaId: aula.id,
       unidad: texto(body?.unidad, { campo: "unidad", max: 120 }, errores),
       titulo: texto(body?.titulo, { campo: "titulo", max: 200, obligatorio: true }, errores),
-      consigna: texto(body?.consigna, { campo: "consigna", max: 4000, obligatorio: true }, errores),
+      consigna: textoConFormato(body?.consigna, { campo: "consigna", obligatorio: true, mensaje: "Escribí la consigna." }, errores),
       enlace: enlace(body?.enlace, errores),
       venceEn: fecha(body?.venceEn, "venceEn", errores),
       conNota: body?.conNota === undefined ? true : Boolean(body.conNota),
@@ -340,9 +415,11 @@ const aulaService = {
       peso: entero(body?.peso, { campo: "peso", min: 1, max: 100 }, errores) ?? 1,
       estado: "publicado"
     };
+    const archivos = await archivosParaVincular(aula, body?.archivoIds, errores);
     cortarSiHayErrores(errores);
     const trabajo = await repositorio.crear("trabajos", datos);
-    return { statusCode: 201, body: { data: { ...trabajo, id: String(trabajo.id) } } };
+    await vincularArchivos(archivos, { trabajoId: trabajo.id });
+    return { statusCode: 201, body: { data: { ...trabajo, id: String(trabajo.id), archivos: archivos.map(vistaArchivo) } } };
   },
 
   async editarTrabajo(user, aulaId, trabajoId, body) {
@@ -500,6 +577,42 @@ const aulaService = {
       ? await repositorio.actualizar("notas", existente.id, campos)
       : await repositorio.crear("notas", { aulaId: aula.id, alumnoId, actividadTipo, actividadId, ...campos });
     return { statusCode: 200, body: { data: { ...registro, id: String(registro.id), valoracion: valoracion(registro.nota) } } };
+  },
+
+  /* ---- Adjuntos ---- */
+  async subirArchivo(user, aulaId, body) {
+    const aula = await aulaPropia(user, aulaId);
+    const errores = [];
+    const nombre = String(body?.nombre ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 200);
+    const extension = nombre.includes(".") ? nombre.split(".").pop().toLowerCase() : "";
+    const permitido = TIPOS_ARCHIVO[extension];
+    if (!nombre) errores.push({ field: "nombre", message: "El archivo necesita un nombre." });
+    else if (!permitido) errores.push({ field: "nombre", message: "Tipo de archivo no permitido. Subí PDF, Word, Excel, PowerPoint, JPG, PNG o ZIP." });
+    const dataUrl = typeof body?.dataUrl === "string" ? body.dataUrl : "";
+    const coma = dataUrl.indexOf(",");
+    const contenido = dataUrl.startsWith("data:") && coma > 0 ? Buffer.from(dataUrl.slice(coma + 1), "base64") : null;
+    if (!contenido || contenido.length === 0) errores.push({ field: "dataUrl", message: "El archivo está vacío o no se pudo leer." });
+    else if (contenido.length > MAX_ARCHIVO_BYTES) errores.push({ field: "dataUrl", message: "El archivo supera el máximo de 5 MB." });
+    else if (permitido && !permitido.firma.every((byte, i) => contenido[i] === byte)) errores.push({ field: "dataUrl", message: `El contenido no corresponde a un archivo .${extension}.` });
+    cortarSiHayErrores(errores);
+    const archivo = await repositorio.crear("archivos", { aulaId: aula.id, nombre, tipo: permitido.tipo, tamano: contenido.length, contenido, autorEmail: emailDe(user), publicacionId: null, trabajoId: null });
+    return { statusCode: 201, body: { data: vistaArchivo(archivo) } };
+  },
+
+  async descargarArchivo(user, aulaId, archivoId) {
+    const aula = await aulaPropia(user, aulaId);
+    const archivo = await propiaDeAula("archivos", archivoId, aula);
+    const contenido = Buffer.isBuffer(archivo.contenido) ? archivo.contenido : Buffer.from(archivo.contenido ?? []);
+    return { statusCode: 200, body: { data: { ...vistaArchivo(archivo), dataUrl: `data:${archivo.tipo};base64,${contenido.toString("base64")}` } } };
+  },
+
+  /* Solo se quita un adjunto que todavia no se publico (el que el docente saca antes de publicar). */
+  async borrarArchivo(user, aulaId, archivoId) {
+    const aula = await aulaPropia(user, aulaId);
+    const archivo = await propiaDeAula("archivos", archivoId, aula);
+    if (archivo.publicacionId || archivo.trabajoId) throw conflicto("El archivo ya está publicado: borrá la publicación o el trabajo.");
+    await repositorio.borrar("archivos", archivoId);
+    return { statusCode: 200, body: { data: { id: String(archivoId), eliminado: true } } };
   },
 
   async estado() {

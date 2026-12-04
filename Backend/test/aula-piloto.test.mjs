@@ -112,6 +112,55 @@ test("aula de prueba con muro, trabajos, evaluación y calificaciones", async ()
   assert.ok(mias.cuerpo.data.some((a) => a.id === id && a.trabajosAbiertos === 1));
 });
 
+test("muro y trabajos con formato, enlace y archivos adjuntos (5 MB)", async () => {
+  const aula = (await pedir("POST", "/api/v1/aula/aulas", docente, { anio: 4, division: "3", materia: "Física" })).cuerpo.data;
+  const pdf = `data:application/pdf;base64,${Buffer.from("%PDF-1.4 guia de prueba").toString("base64")}`;
+  const subido = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "Guía 1.pdf", tipo: "application/pdf", dataUrl: pdf });
+  assert.equal(subido.status, 201, JSON.stringify(subido.cuerpo));
+  assert.deepEqual(subido.cuerpo.data, { id: subido.cuerpo.data.id, nombre: "Guía 1.pdf", tipo: "application/pdf", tamano: 23 });
+
+  /* El contenido tiene que corresponder a la extension y no pasar de 5 MB. */
+  const falso = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "virus.pdf", dataUrl: `data:application/pdf;base64,${Buffer.from("MZ ejecutable").toString("base64")}` });
+  assert.equal(falso.status, 422);
+  const exe = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "programa.exe", dataUrl: pdf });
+  assert.equal(exe.status, 422);
+  const grande = Buffer.alloc(5 * 1024 * 1024 + 1, 0x41);
+  grande.write("%PDF");
+  const pesado = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "grande.pdf", dataUrl: `data:application/pdf;base64,${grande.toString("base64")}` });
+  assert.equal(pesado.status, 422);
+  assert.match(pesado.cuerpo.error.details[0].message, /5 MB/);
+
+  /* Publicacion con formato: lo peligroso se descarta y queda el formato permitido. */
+  const post = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/muro`, docente, {
+    tipo: "material",
+    texto: '<h3 style="text-align:center">Guía</h3><p>Leer <b>antes</b> del lunes<script>alert(1)</script><img src=x onerror=alert(1)></p>',
+    enlace: "https://drive.google.com/guia",
+    archivoIds: [subido.cuerpo.data.id]
+  });
+  assert.equal(post.status, 201, JSON.stringify(post.cuerpo));
+  const muro = (await pedir("GET", `/api/v1/aula/aulas/${aula.id}/muro`, docente)).cuerpo.data;
+  assert.equal(muro[0].texto, '<h3 style="text-align: center">Guía</h3><p>Leer <strong>antes</strong> del lunes</p>');
+  assert.equal(muro[0].enlace, "https://drive.google.com/guia");
+  assert.deepEqual(muro[0].archivos.map((a) => a.nombre), ["Guía 1.pdf"]);
+
+  /* Un adjunto ya publicado no se reutiliza ni se borra suelto; se descarga como dataUrl. */
+  assert.equal((await pedir("POST", `/api/v1/aula/aulas/${aula.id}/muro`, docente, { texto: "otra", archivoIds: [subido.cuerpo.data.id] })).status, 422);
+  assert.equal((await pedir("DELETE", `/api/v1/aula/aulas/${aula.id}/archivos/${subido.cuerpo.data.id}`, docente)).status, 409);
+  const descarga = await pedir("GET", `/api/v1/aula/aulas/${aula.id}/archivos/${subido.cuerpo.data.id}`, docente);
+  assert.equal(descarga.cuerpo.data.dataUrl, pdf);
+  assert.equal((await pedir("POST", `/api/v1/aula/aulas/${aula.id}/muro`, docente, { texto: "<p><br></p>" })).status, 422, "un texto vacío con formato no se publica");
+
+  /* Trabajo con consigna con formato y adjunto. */
+  const otro = (await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "tabla.png", dataUrl: `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2]).toString("base64")}` })).cuerpo.data;
+  const sinUsar = (await pedir("POST", `/api/v1/aula/aulas/${aula.id}/archivos`, docente, { nombre: "borrador.png", dataUrl: `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 3]).toString("base64")}` })).cuerpo.data;
+  assert.equal((await pedir("DELETE", `/api/v1/aula/aulas/${aula.id}/archivos/${sinUsar.id}`, docente)).status, 200);
+  const trabajo = await pedir("POST", `/api/v1/aula/aulas/${aula.id}/trabajos`, docente, { titulo: "TP 1", consigna: '<ul><li><span style="background-color: rgb(253, 230, 138)">Resolver</span></li></ul>', archivoIds: [otro.id] });
+  assert.equal(trabajo.status, 201, JSON.stringify(trabajo.cuerpo));
+  const trabajos = (await pedir("GET", `/api/v1/aula/aulas/${aula.id}/trabajos`, docente)).cuerpo.data;
+  assert.equal(trabajos[0].consigna, '<ul><li><span style="background-color: #fde68a">Resolver</span></li></ul>');
+  assert.deepEqual(trabajos[0].archivos.map((a) => a.tipo), ["image/png"]);
+});
+
 test("un docente solo abre aulas de prueba en sus cursos", async () => {
   /* El docente de los datos de ejemplo, habilitado en el piloto solo para esta prueba. */
   process.env.AULA_PILOTO_EMAILS = "director@prece.local,docente@prece.local";

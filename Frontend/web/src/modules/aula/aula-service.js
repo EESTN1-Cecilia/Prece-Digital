@@ -11,7 +11,9 @@ import { pedir } from "../../services/http.js";
      PATCH|DELETE /api/v1/aula/aulas/:aulaId/trabajos/:id
      GET|POST /api/v1/aula/aulas/:aulaId/evaluaciones
      GET|PATCH|DELETE /api/v1/aula/aulas/:aulaId/evaluaciones/:id
-     GET|PUT /api/v1/aula/aulas/:aulaId/calificaciones          { alumnoId, actividadTipo, actividadId, estado, nota, devolucion } */
+     GET|PUT /api/v1/aula/aulas/:aulaId/calificaciones          { alumnoId, actividadTipo, actividadId, estado, nota, devolucion }
+     POST   /api/v1/aula/aulas/:aulaId/archivos                 { nombre, tipo, dataUrl }  (hasta 5 MB)
+     GET|DELETE /api/v1/aula/aulas/:aulaId/archivos/:id */
 
 const base = (aulaId) => `/api/v1/aula/aulas/${encodeURIComponent(aulaId)}`;
 const json = (metodo, datos, recurso) => ({ method: metodo, recurso, body: JSON.stringify(datos) });
@@ -40,5 +42,10 @@ export const AulaService = {
   borrarEvaluacion: (aulaId, id) => pedir(`${base(aulaId)}/evaluaciones/${encodeURIComponent(id)}`, { method: "DELETE", recurso: "la evaluación" }),
 
   calificaciones: (aulaId) => pedir(base(aulaId) + "/calificaciones", { recurso: "las calificaciones" }),
-  guardarNota: (aulaId, datos) => pedir(base(aulaId) + "/calificaciones", json("PUT", datos, "la nota"))
+  guardarNota: (aulaId, datos) => pedir(base(aulaId) + "/calificaciones", json("PUT", datos, "la nota")),
+
+  /* Adjuntos: se suben de a uno ({ nombre, tipo, dataUrl }) y se vinculan al publicar con archivoIds. */
+  subirArchivo: (aulaId, datos) => pedir(base(aulaId) + "/archivos", { ...json("POST", datos, "el archivo"), tiempoLimite: 120000 }),
+  descargarArchivo: (aulaId, id) => pedir(`${base(aulaId)}/archivos/${encodeURIComponent(id)}`, { recurso: "el archivo", tiempoLimite: 120000 }),
+  borrarArchivo: (aulaId, id) => pedir(`${base(aulaId)}/archivos/${encodeURIComponent(id)}`, { method: "DELETE", recurso: "el archivo" })
 };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { codigoMateria, fechaCorta, formatoNota, iniciales, localAIso, nombreAlumno, problemaDePregunta, promedioColumna, seccionValida, tonoNota, valoracionDe } from "./aula-datos.js";
+import { claseArchivo, medidasReducidas, problemaDeArchivo, tamanoLegible, codigoMateria, fechaCorta, formatoNota, iniciales, localAIso, nombreAlumno, problemaDePregunta, promedioColumna, seccionValida, tonoNota, valoracionDe } from "./aula-datos.js";
 
 test("códigos, iniciales y nombres", () => {
   assert.equal(codigoMateria("Matemática"), "MAT");
@@ -38,4 +38,16 @@ test("promedio de columna y validación de preguntas", () => {
   assert.equal(promedioColumna(filas, "trabajo-2"), null);
   assert.equal(problemaDePregunta({ tipo: "opcion", enunciado: "¿?", opciones: [{ texto: "a" }, { texto: "b" }] }), "Marcá cuál es la correcta.");
   assert.equal(problemaDePregunta({ tipo: "vf", enunciado: "Sí" }), null);
+});
+
+test("adjuntos: tipos, tamaño y fotos reducidas", () => {
+  assert.equal(claseArchivo("Guía.PDF").etiqueta, "PDF");
+  assert.equal(claseArchivo("tabla.xlsx").tono, "xls");
+  assert.equal(tamanoLegible(2.4 * 1024 * 1024), "2,4 MB");
+  assert.equal(tamanoLegible(180 * 1024), "180 KB");
+  assert.equal(problemaDeArchivo("virus.exe", 10), "Tipo no permitido: subí PDF, Word, Excel, PowerPoint, JPG, PNG o ZIP.");
+  assert.match(problemaDeArchivo("guia.pdf", 6 * 1024 * 1024), /máximo es 5 MB/);
+  assert.equal(problemaDeArchivo("foto.jpg", 1000), null);
+  assert.deepEqual(medidasReducidas(4000, 3000), { ancho: 1600, alto: 1200 });
+  assert.deepEqual(medidasReducidas(800, 600), { ancho: 800, alto: 600 });
 });

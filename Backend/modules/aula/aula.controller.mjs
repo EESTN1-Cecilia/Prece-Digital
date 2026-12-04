@@ -27,3 +27,7 @@ export const borrarEvaluacion = ({ user, params }) => aulaService.borrarEvaluaci
 
 export const calificaciones = ({ user, params }) => aulaService.calificaciones(user, params.aulaId);
 export const guardarNota = ({ user, params, body }) => aulaService.guardarNota(user, params.aulaId, body);
+
+export const subirArchivo = ({ user, params, body }) => aulaService.subirArchivo(user, params.aulaId, body);
+export const descargarArchivo = ({ user, params }) => aulaService.descargarArchivo(user, params.aulaId, params.archivoId);
+export const borrarArchivo = ({ user, params }) => aulaService.borrarArchivo(user, params.aulaId, params.archivoId);
